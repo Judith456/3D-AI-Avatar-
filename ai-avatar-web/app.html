@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My AI Avatar — App</title>
+  <style>
+    :root {
+      --bg-tutor:    url('images/pexels-caffeine-34283792.jpg');
+      --bg-business: url('images/pexels-cottonbro-8453800.jpg');
+      --bg-casual:   url('images/pexels-cottonbro-cg-studio-8830979.jpg');
+      --bg-default:  linear-gradient(160deg, #0f0c29, #302b63, #24243e);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      min-height: 100vh; background: var(--bg-default);
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+      background-attachment: fixed; display: flex; flex-direction: column;
+      overflow: hidden; transition: background 0.5s ease;
+    }
+
+    #loading {
+      position: fixed; inset: 0; z-index: 999; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.7); font-size: 20px; color: #fff;
+    }
+
+    #canvas-container {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      display: block; z-index: 1; overflow: hidden;
+    }
+    #canvas-container canvas { width: 100% !important; height: 100% !important; display: block; }
+
+    #face-container {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 300px; height: 300px; border-radius: 50%;
+      border: 6px solid #007bff; background: #333; display: none; z-index: 1; overflow: visible;
+    }
+    #face-aura {
+      position: absolute; top: -25px; left: -25px; right: -25px; bottom: -25px;
+      border-radius: 50%; background: rgba(0, 123, 255, 0.4);
+      filter: blur(20px); z-index: -1; transition: background 0.5s ease;
+    }
+    #uploaded-face {
+      width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+      transform-origin: center top; transition: transform 0.05s linear;
+    }
+    #mode-badge {
+      position: absolute; top: 8px; right: 8px; font-size: 32px; background: white; border-radius: 50%;
+      width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10;
+    }
+
+    .topbar {
+      position: relative; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px; background: rgba(0,0,0,0.45);
+      border-bottom: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(6px);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+
+    .pill { display: flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 20px; font-size: 13px; }
+    .pill-persona { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.85); }
+    .pill-mode { background: rgba(124,106,255,0.25); color: #c4baff; border: 1px solid rgba(124,106,255,0.4); }
+
+    .home-btn {
+      display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px;
+      font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.85);
+      border: 1px solid rgba(255,255,255,0.18); cursor: pointer; text-decoration: none;
+    }
+
+    .controls-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 12px 16px 16px; background: rgba(0,0,0,0.5);
+      border-top: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(8px); gap: 10px;
+    }
+
+    #responseArea {
+      display: none; width: 100%; max-width: 640px; background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 12px 16px;
+      max-height: 100px; overflow-y: auto;
+    }
+    #textEn { margin: 0 0 6px; font-size: 14px; color: rgba(255,255,255,0.85); font-weight: bold; }
+    #textJa { margin: 0; font-size: 13px; color: #ff8a80; }
+
+    /* Quiz Modal */
+    #quizModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #quizModal.active {
+      display: flex;
+    }
+
+    .quiz-container {
+      background: rgba(20, 20, 40, 0.95);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 20px;
+      padding: 2rem;
+      max-width: 600px;
+      width: 100%;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .quiz-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .quiz-score {
+      font-size: 14px;
+      color: rgba(255,255,255,0.7);
+      background: rgba(124,106,255,0.2);
+      padding: 6px 12px;
+      border-radius: 12px;
+    }
+
+    .quiz-close {
+      background: rgba(255,255,255,0.1);
+      border: none;
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .quiz-question {
+      font-size: 16px;
+      color: #fff;
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 1.5rem;
+    }
+
+    .quiz-option {
+      padding: 14px 18px;
+      background: rgba(255,255,255,0.05);
+      border: 2px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      color: rgba(255,255,255,0.85);
+      font-size: 15px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: left;
+    }
+
+    .quiz-option:hover {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(124,106,255,0.5);
+      transform: translateX(4px);
+    }
+
+    .quiz-option.correct {
+      background: rgba(76, 175, 80, 0.3);
+      border-color: #4CAF50;
+      color: #fff;
+    }
+
+    .quiz-option.incorrect {
+      background: rgba(244, 67, 54, 0.3);
+      border-color: #F44336;
+      color: #fff;
+    }
+
+    .quiz-option:disabled {
+      cursor: not-allowed;
+      opacity: 0.7;
+    }
+
+    .quiz-feedback {
+      padding: 14px 18px;
+      background: rgba(124,106,255,0.15);
+      border: 1px solid rgba(124,106,255,0.3);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 14px;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .quiz-feedback.show {
+      display: block;
+    }
+
+    .quiz-next-btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #7c6aff 0%, #5b4ee0 100%);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+    }
+
+    .quiz-next-btn.show {
+      display: block;
+    }
+
+    .quiz-complete {
+      text-align: center;
+      padding: 2rem;
+    }
+
+    .quiz-complete h2 {
+      font-size: 24px;
+      color: #fff;
+      margin-bottom: 1rem;
+    }
+
+    .quiz-complete .score-display {
+      font-size: 48px;
+      font-weight: 800;
+      color: #7c6aff;
+      margin: 1rem 0;
+    }
+
+    .control-row {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; max-width: 640px; justify-content: center; flex-wrap: wrap;
+    }
+    #languageSelect, #tutorModeSelect, #learningLangSelect {
+      padding: 6px 12px; border-radius: 20px; background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 13px;
+      outline: none; cursor: pointer;
+    }
+    #languageSelect option, #tutorModeSelect option, #learningLangSelect option { 
+      background: #1a1a2e; color: #fff; 
+    }
+
+    .input-row { display: flex; gap: 8px; width: 100%; max-width: 640px; align-items: center; flex-wrap: wrap; }
+    input[type="text"] {
+      flex: 1; min-width: 200px; padding: 11px 14px; font-size: 15px; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; color: #fff; outline: none;
+    }
+    input[type="text"]::placeholder { color: rgba(255,255,255,0.35); }
+    input[type="text"]:focus { border-color: rgba(124,106,255,0.7); }
+    input[type="file"] { display: none; }
+
+    .btn-icon {
+      padding: 11px 13px; font-size: 18px; background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; cursor: pointer;
+      color: #fff; transition: background 0.2s;
+    }
+    .btn-icon:hover { background: rgba(255,255,255,0.18); }
+
+    #speakBtn {
+      padding: 11px 20px; font-size: 14px; font-weight: 600; background: #7c6aff; color: #fff;
+      border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s, transform 0.15s;
+      white-space: nowrap;
+    }
+    #speakBtn:hover  { background: #6b58ee; }
+    #speakBtn:active { transform: scale(0.97); }
+    #speakBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    #quizBtn {
+      padding: 11px 20px; font-size: 14px; font-weight: 600; background: #4CAF50; color: #fff;
+      border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s, transform 0.15s;
+      white-space: nowrap;
+      display: none;
+    }
+    #quizBtn:hover { background: #45a049; }
+    #quizBtn:active { transform: scale(0.97); }
+    #quizBtn.show { display: block; }
+
+    .persona-bar { display: flex; align-items: center; gap: 8px; }
+    .persona-btn {
+      padding: 6px 14px; border-radius: 20px; font-size: 13px; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.65);
+      cursor: pointer; transition: all 0.2s;
+    }
+    .persona-btn:hover  { background: rgba(255,255,255,0.14); color: #fff; }
+    .persona-btn.active { background: rgba(124,106,255,0.3); border-color: rgba(124,106,255,0.6); color: #fff; }
+
+    @media (max-width: 480px) {
+      .topbar { padding: 10px 12px; }
+      .input-row { flex-wrap: wrap; }
+      #face-container { width: 220px; height: 220px; }
+      .quiz-container { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loading">Loading Avatar...</div>
+  <div id="canvas-container"></div>
+
+  <div id="face-container">
+    <div id="face-aura"></div>
+    <img id="uploaded-face" src="" alt="User Face">
+    <div id="mode-badge">💼</div>
+  </div>
+
+  <!-- Quiz Modal -->
+  <div id="quizModal">
+    <div class="quiz-container">
+      <div class="quiz-header">
+        <div class="quiz-title">📝 Quiz Time!</div>
+        <div class="quiz-score" id="quizScore">Score: 0/0</div>
+        <button class="quiz-close" id="quizClose">×</button>
+      </div>
+      <div id="quizContent">
+        <div class="quiz-question" id="quizQuestion"></div>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-feedback" id="quizFeedback"></div>
+        <button class="quiz-next-btn" id="quizNext">Next Question →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="pill pill-persona" id="personaPill">🎓 Friendly Tutor</span>
+      <span class="pill pill-mode"    id="modePill">🧊 3D Avatar</span>
+    </div>
+    <a class="home-btn" href="index.html">⌂ Home</a>
+  </div>
+
+  <div class="controls-bar">
+    <div id="responseArea">
+      <p id="textEn"></p>
+      <p id="textJa"></p>
+    </div>
+
+    <div class="control-row">
+      <select id="languageSelect">
+        <option value="English">🇬🇧 English</option>
+        <option value="Japanese">🇯🇵 Japanese</option>
+      </select>
+      
+      <select id="tutorModeSelect" style="display: none;">
+        <option value="general">📚 General Knowledge</option>
+        <option value="language">🌍 Language Learning</option>
+      </select>
+      
+      <select id="learningLangSelect" style="display: none;">
+        <option value="Japanese">🇯🇵 Learning Japanese</option>
+        <option value="English">🇬🇧 Learning English</option>
+      </select>
+    </div>
+
+    <div class="input-row">
+      <div class="persona-bar">
+        <button class="persona-btn active" data-persona="Tutor">🎓</button>
+        <button class="persona-btn"        data-persona="Business">💼</button>
+        <button class="persona-btn"        data-persona="Casual">😎</button>
+      </div>
+
+      <input type="text" id="userInput" placeholder="Type your question...">
+
+      <input type="file" id="audioFile" accept="audio/*">
+      <button class="btn-icon" id="uploadBtn" title="Upload audio"
+              onclick="document.getElementById('audioFile').click()">📁</button>
+
+      <input type="file" id="imageFile" accept="image/*">
+      <button class="btn-icon" title="Upload face photo" id="imageUploadBtn"
+              onclick="document.getElementById('imageFile').click()">🖼️</button>
+
+      <button id="quizBtn">📝 Quiz Me</button>
+      <button id="speakBtn">Ask &amp; Speak</button>
+    </div>
+  </div>
+
+  <button id="mode3dBtn" style="display:none;"></button>
+  <button id="mode2dBtn" style="display:none;"></button>
+
+  <select id="personaSelect" style="display:none;">
+    <option value="Tutor">Tutor</option>
+    <option value="Business">Business</option>
+    <option value="Casual">Casual</option>
+  </select>
+
+  <script>
+    const PERSONAS = {
+      Tutor: { label: '🎓 Friendly Tutor', bg: "url('images/pexels-caffeine-34283792.jpg')", aura: 'rgba(255, 193, 7, 0.5)', badge: '📚' },
+      Business: { label: '💼 Business Guide', bg: "url('images/pexels-cottonbro-8453800.jpg')", aura: 'rgba(0, 123, 255, 0.5)', badge: '💼' },
+      Casual: { label: '😎 Casual Friend', bg: "url('images/pexels-cottonbro-cg-studio-8830979.jpg')", aura: 'rgba(255, 0, 128, 0.5)', badge: '😎' }
+    };
+
+    const params      = new URLSearchParams(window.location.search);
+    let currentMode   = params.get('mode')    || '3d';
+    let currentPersona= params.get('persona') || 'Tutor';
+    let currentLanguage = params.get('language') || 'English';
+    let currentTutorMode = params.get('tutormode') || 'general';
+    let currentLearningLang = params.get('learninglang') || 'Japanese';
+
+    // Quiz state
+    let quizState = {
+      questions: [],
+      currentIndex: 0,
+      score: 0,
+      totalAnswered: 0
+    };
+
+    function syncPersonaSelect(key) {
+      const sel = document.getElementById('personaSelect');
+      sel.value = key;
+      sel.dispatchEvent(new Event('change'));
+    }
+
+    function applyPersona(key) {
+      currentPersona = key;
+      const p = PERSONAS[key];
+      
+      if (!p) {
+        console.warn(`Persona "${key}" not found, defaulting to Tutor`);
+        key = 'Tutor';
+        currentPersona = key;
+      }
+      
+      document.body.style.backgroundImage = p.bg;
+      document.body.style.backgroundSize = 'cover';
+      document.body.style.backgroundPosition = 'center';
+      document.body.style.backgroundRepeat = 'no-repeat';
+      document.body.style.backgroundAttachment = "fixed";
+
+      const aura  = document.getElementById('face-aura');
+      const badge = document.getElementById('mode-badge');
+      if (aura)  aura.style.background = p.aura;
+      if (badge) badge.innerText = p.badge;
+
+      document.getElementById('personaPill').textContent = p.label;
+
+      document.querySelectorAll('.persona-btn').forEach(btn =>
+        btn.classList.toggle('active', btn.dataset.persona === key)
+      );
+
+      const tutorModeSelect = document.getElementById('tutorModeSelect');
+      const learningLangSelect = document.getElementById('learningLangSelect');
+      const quizBtn = document.getElementById('quizBtn');
+      
+      if (key === 'Tutor') {
+        tutorModeSelect.style.display = 'block';
+        quizBtn.classList.add('show');
+        if (currentTutorMode === 'language') {
+          learningLangSelect.style.display = 'block';
+        } else {
+          learningLangSelect.style.display = 'none';
+        }
+      } else {
+        tutorModeSelect.style.display = 'none';
+        learningLangSelect.style.display = 'none';
+        quizBtn.classList.remove('show');
+      }
+
+      syncPersonaSelect(key);
+    }
+
+    function applyMode(m) {
+      currentMode = m;
+      const is3d = m === '3d';
+
+      document.getElementById('canvas-container').style.display = is3d ? 'block' : 'none';
+      document.getElementById('face-container').style.display   = is3d ? 'none'  : 'block';
+      document.getElementById('modePill').textContent = is3d ? '🧊 3D Avatar' : '🖼️ 2D Photo';
+
+      if (is3d) document.getElementById('mode3dBtn').click();
+    }
+
+    document.getElementById('languageSelect').addEventListener('change', (e) => {
+      currentLanguage = e.target.value;
+    });
+
+    document.getElementById('tutorModeSelect').addEventListener('change', (e) => {
+      currentTutorMode = e.target.value;
+      const learningLangSelect = document.getElementById('learningLangSelect');
+      if (currentTutorMode === 'language') {
+        learningLangSelect.style.display = 'block';
+      } else {
+        learningLangSelect.style.display = 'none';
+      }
+    });
+
+    document.getElementById('learningLangSelect').addEventListener('change', (e) => {
+      currentLearningLang = e.target.value;
+    });
+
+    document.querySelectorAll('.persona-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyPersona(btn.dataset.persona));
+    });
+
+    document.getElementById('imageFile').addEventListener('change', function () {
+      if (!this.files[0]) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('uploaded-face').src = e.target.result;
+        document.getElementById('mode2dBtn').click();
+        currentMode = '2d';
+        document.getElementById('modePill').textContent = '🖼️ 2D Photo';
+        document.getElementById('canvas-container').style.display = 'none';
+        document.getElementById('face-container').style.display   = 'block';
+      };
+      reader.readAsDataURL(this.files[0]);
+    });
+
+    // Quiz functionality
+    document.getElementById('quizBtn').addEventListener('click', async () => {
+      // Check if there's enough conversation history
+      if (conversationHistory.length < 4) {
+        alert('Please have a conversation first so I can create relevant quiz questions for you! Try asking a few questions before taking the quiz.');
+        return;
+      }
+      
+      await startQuiz();
+    });
+
+    document.getElementById('quizClose').addEventListener('click', () => {
+      document.getElementById('quizModal').classList.remove('active');
+    });
+
+    document.getElementById('quizNext').addEventListener('click', () => {
+      showNextQuestion();
+    });
+
+    async function startQuiz() {
+      try {
+        const response = await fetch('http://localhost:8000/quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            persona: currentPersona,
+            language: currentLanguage,
+            tutormode: currentTutorMode,
+            learninglang: currentLearningLang,
+            conversation_history: conversationHistory.slice(-10)
+          })
+        });
+
+        const data = await response.json();
+        
+        if (data.questions && data.questions.length > 0) {
+          quizState.questions = data.questions;
+          quizState.currentIndex = 0;
+          quizState.score = 0;
+          quizState.totalAnswered = 0;
+          
+          document.getElementById('quizModal').classList.add('active');
+          showCurrentQuestion();
+        } else {
+          alert('No quiz questions available. Try asking a question first!');
+        }
+      } catch (error) {
+        console.error('Quiz error:', error);
+        alert('Failed to start quiz. Please try again.');
+      }
+    }
+
+    function showCurrentQuestion() {
+      const question = quizState.questions[quizState.currentIndex];
+      
+      document.getElementById('quizQuestion').textContent = question.question;
+      document.getElementById('quizScore').textContent = `Score: ${quizState.score}/${quizState.totalAnswered}`;
+      
+      const optionsContainer = document.getElementById('quizOptions');
+      optionsContainer.innerHTML = '';
+      
+      question.options.forEach((option, index) => {
+        const button = document.createElement('button');
+        button.className = 'quiz-option';
+        button.textContent = option;
+        button.addEventListener('click', () => selectAnswer(index));
+        optionsContainer.appendChild(button);
+      });
+      
+      document.getElementById('quizFeedback').classList.remove('show');
+      document.getElementById('quizNext').classList.remove('show');
+    }
+
+    function selectAnswer(selectedIndex) {
+      const question = quizState.questions[quizState.currentIndex];
+      const options = document.querySelectorAll('.quiz-option');
+      
+      options.forEach((option, index) => {
+        option.disabled = true;
+        if (index === question.correct) {
+          option.classList.add('correct');
+        } else if (index === selectedIndex && selectedIndex !== question.correct) {
+          option.classList.add('incorrect');
+        }
+      });
+      
+      quizState.totalAnswered++;
+      if (selectedIndex === question.correct) {
+        quizState.score++;
+      }
+      
+      const feedback = document.getElementById('quizFeedback');
+      feedback.textContent = question.explanation;
+      feedback.classList.add('show');
+      
+      document.getElementById('quizScore').textContent = `Score: ${quizState.score}/${quizState.totalAnswered}`;
+      
+      if (quizState.currentIndex < quizState.questions.length - 1) {
+        document.getElementById('quizNext').classList.add('show');
+      } else {
+        showQuizComplete();
+      }
+    }
+
+    function showNextQuestion() {
+      quizState.currentIndex++;
+      showCurrentQuestion();
+    }
+
+    function showQuizComplete() {
+      const content = document.getElementById('quizContent');
+      const percentage = Math.round((quizState.score / quizState.totalAnswered) * 100);
+      
+      content.innerHTML = `
+        <div class="quiz-complete">
+          <h2>Quiz Complete!</h2>
+          <div class="score-display">${quizState.score}/${quizState.totalAnswered}</div>
+          <p style="color: rgba(255,255,255,0.7); margin-bottom: 1.5rem;">
+            ${percentage >= 80 ? 'Excellent work! 🎉' : percentage >= 60 ? 'Good job! 👍' : 'Keep practicing! 💪'}
+          </p>
+          <button class="quiz-next-btn show" onclick="document.getElementById('quizModal').classList.remove('active'); location.reload();">
+            Close Quiz
+          </button>
+        </div>
+      `;
+    }
+
+    // Initialize
+    document.getElementById('languageSelect').value = currentLanguage;
+    document.getElementById('tutorModeSelect').value = currentTutorMode;
+    document.getElementById('learningLangSelect').value = currentLearningLang;
+    
+    if (currentTutorMode === 'language') {
+      document.getElementById('learningLangSelect').style.display = 'block';
+    }
+    
+    applyPersona(currentPersona);
+    applyMode(currentMode);
+  </script>
+
+  <script type="module" src="/main.js"></script>
+
+</body>
+</html>
