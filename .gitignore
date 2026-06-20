@@ -1,3 +1,4 @@
+
 # Logs
 logs
 *.log
@@ -36,3 +37,12 @@ static/*.m4a
 *.njsproj
 *.sln
 *.sw?
+
+
+
+.env
+node_modules
+node_modules
+venv
+__pycache__
+

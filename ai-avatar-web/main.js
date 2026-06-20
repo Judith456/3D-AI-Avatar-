@@ -138,26 +138,85 @@ endCallBtn.addEventListener('click', () => {
     avatarModeBtn.click();
 });
 
+// Track conversation history for quiz generation
+let conversationHistory = [];
+
+const urlParams = new URLSearchParams(window.location.search);
+
+const personaConfigs = {
+    Tutor: {
+        bg: "./images/pexels-caffeine-34283792.jpg"
+    },
+    Business: {
+        bg: "./images/pexels-cottonbro-8453800.jpg"
+    },
+    Casual: {
+        bg: "./images/pexels-cottonbro-cg-studio-8830979.jpg"
+    },
+    Teacher: {
+        bg: "./images/pexels-ann-h-45017-33802243.jpg"
+    }
+};
+
+const currentPersona = urlParams.get("persona") || "Tutor";
+const config = personaConfigs[currentPersona];
+
+if (config) {
+    document.body.style.backgroundImage = `url('${config.bg}')`;
+    console.log("Background applied:", config.bg);
+}
+
 // ==========================================
 // 1. SCENE, CAMERA, RENDERER, LIGHTING
 // ==========================================
 const scene = new THREE.Scene();
+//<<<<<<< HEAD
+//const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
+//camera.position.set(0, 1.3, 3); 
+//const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+
+scene.background = null;
 const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
-camera.position.set(0, 1.3, 3); 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+camera.position.set(0, 1.4, 2);
+camera.lookAt(0, 1.2, 0);
+
+let cameraTarget = new THREE.Vector3(0, 1.2, 0);
+let zoomDistance = camera.position.distanceTo(cameraTarget);
+let minZoomDistance = 0.5;
+let maxZoomDistance = 6;
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true
+});
+renderer.setSize(window.innerWidth, window.innerHeight);
+
 renderer.setPixelRatio(window.devicePixelRatio);
 
 document.getElementById('canvas-container').appendChild(renderer.domElement);
 
-const canvasContainer = document.getElementById('canvas-container');
-renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
-camera.aspect = canvasContainer.clientWidth / canvasContainer.clientHeight;
-camera.updateProjectionMatrix();
+/*
+//const canvasContainer = document.getElementById('canvas-container');
+//renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
+//camera.aspect = canvasContainer.clientWidth / canvasContainer.clientHeight;
+//camera.updateProjectionMatrix();
 
 const light = new THREE.DirectionalLight(0xffffff, 1);
 light.position.set(1, 1, 1).normalize();
 scene.add(light);
 scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+=======
+*/
+scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+
+const light1 = new THREE.DirectionalLight(0xffffff, 1.1);
+light1.position.set(1, 1, 1);
+scene.add(light1);
+
+const light2 = new THREE.DirectionalLight(0xffffff, 0.8);
+light2.position.set(-1, 1, 1);
+scene.add(light2);
+//>>>>>>> main
 
 // ==========================================
 // 2. WEB AUDIO API SETUP
@@ -284,7 +343,7 @@ function stopAvatarRecording() {
 // ==========================================
 const loader = new GLTFLoader();
 loader.register((parser) => new VRMLoaderPlugin(parser));
-let currentVrm = null;
+/*
 
 loader.load('/avatar.vrm', (gltf) => {
     const vrm = gltf.userData.vrm;
@@ -295,16 +354,136 @@ loader.load('/avatar.vrm', (gltf) => {
     updateCharacterVisuals('Tutor'); 
 });
 
+*/
+let currentVrm = null;
+let armBones = {};
+
+loader.load(
+    "/avatar.vrm",
+    (gltf) => {
+        const vrm = gltf.userData.vrm;
+        VRMUtils.rotateVRM0(vrm);
+        scene.add(vrm.scene);
+
+        vrm.scene.position.set(0, 0, 0);
+        vrm.scene.scale.set(1, 1, 1);
+
+        armBones = {
+            leftUpperArm: vrm.humanoid?.getRawBoneNode('leftUpperArm'),
+            rightUpperArm: vrm.humanoid?.getRawBoneNode('rightUpperArm'),
+            leftLowerArm: vrm.humanoid?.getRawBoneNode('leftLowerArm'),
+            rightLowerArm: vrm.humanoid?.getRawBoneNode('rightLowerArm'),
+            leftShoulder: vrm.humanoid?.getRawBoneNode('leftShoulder'),
+            rightShoulder: vrm.humanoid?.getRawBoneNode('rightShoulder'),
+        };
+
+        if (armBones.leftUpperArm) armBones.leftUpperArm.rotation.z = 1.15;
+        if (armBones.rightUpperArm) armBones.rightUpperArm.rotation.z = -1.15;
+        if (armBones.leftLowerArm) armBones.leftLowerArm.rotation.y = -0.15;
+        if (armBones.rightLowerArm) armBones.rightLowerArm.rotation.y = 0.15;
+
+        const box = new THREE.Box3().setFromObject(vrm.scene);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+
+        const fitHeightDistance = size.y / (2 * Math.tan((Math.PI * camera.fov) / 360));
+        const distance = fitHeightDistance * 1.4; 
+
+        camera.position.set(center.x, center.y, center.z + distance);
+        cameraTarget.copy(center);
+        camera.lookAt(cameraTarget);
+
+        zoomDistance = distance;
+        minZoomDistance = distance * 0.35;
+        maxZoomDistance = distance * 2.5;
+
+        currentVrm = vrm;
+        document.getElementById("loading").style.display = "none";
+        console.log("✅ VRM loaded");
+    },
+    (progress) => {
+        if (progress.total > 0) {
+            console.log(`Loading: ${(progress.loaded / progress.total) * 100}%`);
+        }
+    },
+    (error) => {
+        console.error("❌ VRM failed:", error);
+    }
+);
+
+
 // ==========================================
 // 4. ANIMATION LOOP
 // ==========================================
 const clock = new THREE.Clock();
+let elapsedTime = 0;
+
+let nextLookChangeAt = 0;
+let lookTargetX = 0, lookTargetY = 0;
+let currentLookX = 0, currentLookY = 0;
+
+function updateIdleMotion(vrm, t) {
+    const humanoid = vrm.humanoid;
+    if (!humanoid) return;
+
+    const breathSpeed = 1.1; 
+    const breath = Math.sin(t * breathSpeed);
+
+    const chest = humanoid.getNormalizedBoneNode('chest') || humanoid.getNormalizedBoneNode('spine');
+    if (chest) {
+        chest.rotation.x = breath * 0.025; 
+    }
+
+    const shoulderLift = breath * 0.02;
+    if (armBones.leftShoulder) armBones.leftShoulder.rotation.z = shoulderLift;
+    if (armBones.rightShoulder) armBones.rightShoulder.rotation.z = -shoulderLift;
+
+    const armSway = breath * 0.015;
+    if (armBones.leftUpperArm) armBones.leftUpperArm.rotation.x = armSway;
+    if (armBones.rightUpperArm) armBones.rightUpperArm.rotation.x = armSway;
+
+    const hips = humanoid.getNormalizedBoneNode('hips');
+    if (hips) {
+        hips.rotation.z = Math.sin(t * 0.4) * 0.015;
+        hips.rotation.y = Math.sin(t * 0.27) * 0.02;
+    }
+
+    if (t > nextLookChangeAt) {
+        lookTargetX = (Math.random() - 0.5) * 0.5;  
+        lookTargetY = (Math.random() - 0.5) * 0.25; 
+        nextLookChangeAt = t + 2.5 + Math.random() * 3; 
+    }
+    currentLookX += (lookTargetX - currentLookX) * 0.02;
+    currentLookY += (lookTargetY - currentLookY) * 0.02;
+
+    const head = humanoid.getNormalizedBoneNode('head');
+    if (head) {
+        head.rotation.y = currentLookX;
+        head.rotation.x = currentLookY;
+        head.rotation.z = Math.sin(t * 0.18) * 0.01; 
+    }
+
+    const em = vrm.expressionManager;
+    if (em?.expressionMap?.lookLeft) {
+        em.setValue('lookRight', Math.min(Math.max(currentLookX, 0) * 1.3, 1));
+        em.setValue('lookLeft', Math.min(Math.max(-currentLookX, 0) * 1.3, 1));
+        em.setValue('lookUp', Math.min(Math.max(-currentLookY, 0) * 1.3, 1));
+        em.setValue('lookDown', Math.min(Math.max(currentLookY, 0) * 1.3, 1));
+    }
+}
 
 function animate() {
   requestAnimationFrame(animate);
   const deltaTime = clock.getDelta();
-  
+  elapsedTime += deltaTime;
+/* 
+
   if (currentVrm && !canvasContainer.classList.contains('hidden')) {
+
+*/
+  if (currentVrm && document.getElementById('canvas-container').style.display !== 'none') {
+    updateIdleMotion(currentVrm, elapsedTime);
+
     currentVrm.update(deltaTime);
     
     if (!isSpeaking && Math.random() < 0.01) {
@@ -344,14 +523,133 @@ window.addEventListener('resize', () => {
 });
 
 // ==========================================
+
 // 5. AUDIO PLAYBACK
+
+// 4b. AVATAR ZOOM (wheel + pinch)
+// ==========================================
+function applyZoom(distance) {
+    zoomDistance = THREE.MathUtils.clamp(distance, minZoomDistance, maxZoomDistance);
+    const direction = new THREE.Vector3()
+        .subVectors(camera.position, cameraTarget)
+        .normalize();
+    camera.position.copy(cameraTarget).addScaledVector(direction, zoomDistance);
+    camera.lookAt(cameraTarget);
+}
+
+renderer.domElement.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const zoomSpeed = 0.0015;
+    applyZoom(zoomDistance + e.deltaY * zoomSpeed * zoomDistance);
+}, { passive: false });
+
+let pinchStartDistance = null;
+let pinchStartZoom = null;
+
+function getTouchDistance(touches) {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.hypot(dx, dy);
+}
+
+renderer.domElement.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+        e.preventDefault();
+        isDraggingAvatar = false; 
+        pinchStartDistance = getTouchDistance(e.touches);
+        pinchStartZoom = zoomDistance;
+    } else if (e.touches.length === 1) {
+        e.preventDefault();
+        isDraggingAvatar = true;
+        lastPointerX = e.touches[0].clientX;
+        lastPointerY = e.touches[0].clientY;
+    }
+}, { passive: false });
+
+renderer.domElement.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && pinchStartDistance) {
+        e.preventDefault();
+        const currentDistance = getTouchDistance(e.touches);
+        const scale = pinchStartDistance / currentDistance; 
+        applyZoom(pinchStartZoom * scale);
+    } else if (e.touches.length === 1 && isDraggingAvatar) {
+        e.preventDefault();
+        panAvatar(e.touches[0].clientX, e.touches[0].clientY);
+    }
+}, { passive: false });
+
+renderer.domElement.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) {
+        pinchStartDistance = null;
+        pinchStartZoom = null;
+    }
+    if (e.touches.length === 0) {
+        isDraggingAvatar = false;
+    }
+});
+
+renderer.domElement.style.touchAction = 'none';
+
+// ==========================================
+// 4c. AVATAR PAN (drag to move up/down/left/right)
+// ==========================================
+let isDraggingAvatar = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+
+function getPanFactor() {
+    const vFov = camera.fov * Math.PI / 180;
+    const visibleHeight = 2 * Math.tan(vFov / 2) * zoomDistance;
+    return visibleHeight / renderer.domElement.clientHeight;
+}
+
+function panAvatar(clientX, clientY) {
+    if (!currentVrm) return;
+    const panFactor = getPanFactor();
+    const dx = (clientX - lastPointerX) * panFactor;
+    const dy = (clientY - lastPointerY) * panFactor;
+    currentVrm.scene.position.x += dx;
+    currentVrm.scene.position.y -= dy; 
+    lastPointerX = clientX;
+    lastPointerY = clientY;
+}
+
+renderer.domElement.style.cursor = 'grab';
+
+renderer.domElement.addEventListener('mousedown', (e) => {
+    isDraggingAvatar = true;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+    renderer.domElement.style.cursor = 'grabbing';
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (isDraggingAvatar) panAvatar(e.clientX, e.clientY);
+});
+
+window.addEventListener('mouseup', () => {
+    isDraggingAvatar = false;
+    renderer.domElement.style.cursor = 'grab';
+});
+
+// ==========================================
+// 5. SEQUENTIAL AUDIO (WITH 2D JAW-BOB LIP-SYNC)
+
 // ==========================================
 async function playAudioSequentially(url) {
-    const audioResponse = await fetch(url + "?t=" + new Date().getTime());
-    const arrayBuffer = await audioResponse.arrayBuffer();
-    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-    
+    // FIX: Safety check in case the backend didn't generate an audio file
+    if (!url) {
+        console.warn("No audio URL provided, skipping playback.");
+        return;
+    }
+
+
+
+    console.log("Requesting audio:", url);
+
     return new Promise((resolve) => {
+        /*
+
         const source = audioContext.createBufferSource();
         source.buffer = audioBuffer;
         source.connect(analyser);
@@ -390,7 +688,28 @@ async function playAudioSequentially(url) {
                 currentVrm.expressionManager.setValue('ih', 0);
             }
             resolve(); 
+
+*/
+        const audio = new Audio(url + "?t=" + Date.now());
+
+        audio.onplay = () => {
+            console.log("Started:", url);
+            isSpeaking = true;
+
         };
+
+        audio.onended = () => {
+            console.log("Finished:", url);
+            isSpeaking = false;
+            resolve();
+        };
+
+        audio.onerror = (e) => {
+            console.error("Audio playback error:", url, e);
+            resolve();
+        };
+
+        audio.play();
     });
 }
 
@@ -436,6 +755,8 @@ function scrollToBottom() {
 function updateCharacterVisuals(persona) {
     const aura = document.getElementById('face-aura');
     const badge = document.getElementById('mode-badge');
+    /*
+
     const body = document.body;
 
     body.classList.remove('bg-tutor', 'bg-business', 'bg-casual');
@@ -459,12 +780,32 @@ function updateCharacterVisuals(persona) {
     }
 }    
 
+*/
+    
+    if (persona === 'Tutor') {
+        if(aura) aura.style.background = 'rgba(255, 193, 7, 0.5)'; 
+        if(badge) badge.innerText = '📚';
+        if(currentVrm) currentVrm.expressionManager.setValue('happy', 0.8); 
+    } else if (persona === 'Business') {
+        if(aura) aura.style.background = 'rgba(0, 123, 255, 0.5)'; 
+        if(badge) badge.innerText = '💼';
+        if(currentVrm) currentVrm.expressionManager.setValue('happy', 0); 
+    } else { 
+        if(aura) aura.style.background = 'rgba(255, 0, 128, 0.5)'; 
+        if(badge) badge.innerText = '😎';
+        if(currentVrm) currentVrm.expressionManager.setValue('happy', 1.0); 
+    }
+}
+
+
 personaSelect.addEventListener('change', (e) => {
     updateCharacterVisuals(e.target.value);
 });
 
 speakBtn.addEventListener('click', async () => {
     const text = userInput.value.trim();
+    // After getting the response
+
     if (!text) return;
 
     initAudioContext();
@@ -482,6 +823,8 @@ speakBtn.addEventListener('click', async () => {
 
     try {
       const selectedPersona = personaSelect.value;
+      /*
+
       const selectedModel = modelSelect.value; 
 
       updateCharacterVisuals(selectedPersona); 
@@ -490,9 +833,31 @@ speakBtn.addEventListener('click', async () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, persona: selectedPersona, model_id: selectedModel })
+
+*/
+      const language = document.getElementById("languageSelect")?.value || "Japanese";
+
+      console.log("Text:", text);
+      console.log("Persona:", selectedPersona);
+      console.log("Language:", language);
+
+      const response = await fetch("http://localhost:8000/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            text: text,
+            persona: selectedPersona,
+            language: currentLanguage,
+            tutormode: currentTutorMode,
+            learninglang: currentLearningLang
+           
+        })
+
       });
-      
+
       const data = await response.json();
+      /*
+
       
       const avatarMsg = document.createElement('div');
       avatarMsg.className = 'msg-avatar';
@@ -505,6 +870,78 @@ speakBtn.addEventListener('click', async () => {
       await playAudioSequentially(data.audio_url_ja); 
       
       speakBtn.innerText = "Send";
+
+*/
+      console.log("Backend response:", data);
+      if (data.error) {
+        throw new Error(data.error);
+      }
+
+      // ==========================================
+      // TRACK CONVERSATION HISTORY (MOVED HERE)
+      // ==========================================
+      conversationHistory.push({ role: 'user', content: text });
+      conversationHistory.push({ 
+        role: 'assistant', 
+        content: data.text_en || data.text_ja 
+      });
+
+      // Keep only last 20 messages
+      if (conversationHistory.length > 20) {
+        conversationHistory = conversationHistory.slice(-20);
+      }
+      
+
+      // ==========================================
+      // SMART DISPLAY & AUDIO LOGIC
+      // ==========================================
+      // Check if the backend returned the same text for both (Mixed Language Mode)
+      const isMixedMode = (data.text_en === data.text_ja);
+
+      if (isMixedMode) {
+          // Display the mixed text only once, without language flags
+          textEn.innerText = data.text_en;
+          textJa.innerText = ""; // Clear the duplicate box
+      } else {
+          // Standard mode: display both with flags
+          textEn.innerText = "🇬🇧 " + data.text_en;
+          textJa.innerText = "🇯🇵 " + data.text_ja;
+      }
+      
+      responseArea.style.display = 'block';
+
+      // Audio Playback Logic
+      if (isMixedMode) {
+          // In mixed mode, only play the code-switched audio (Japanese URL)
+          // Playing both would repeat the exact same audio twice!
+          speakBtn.innerText = "🔊 Speaking...";
+          try {
+              console.log("Playing mixed code-switched audio");
+              await playAudioSequentially(data.audio_url_ja);
+          } catch (e) {
+              console.error("Audio playback failed:", e);
+          }
+      } else {
+          // Standard mode: play English, then Japanese
+          speakBtn.innerText = "🔊 Speaking English...";
+          try {
+              console.log("Playing English");
+              await playAudioSequentially(data.audio_url_en);
+          } catch (e) {
+              console.error("English playback failed:", e);
+          }
+          
+          speakBtn.innerText = "🔊 Speaking Japanese...";
+          try {
+              console.log("Playing Japanese");
+              await playAudioSequentially(data.audio_url_ja);
+          } catch (e) {
+               console.error("Japanese playback failed:", e);
+          }
+      }
+    
+      speakBtn.innerText = "Ask & Speak";
+
       speakBtn.disabled = false;
 
     } catch (error) {
@@ -537,12 +974,24 @@ const mode2dBtn = document.getElementById('mode2dBtn');
 
 imageFileInput.addEventListener('change', (event) => {
     const file = event.target.files[0];
+    /*
+
     if (!file) return;
     
     if (!file.type.startsWith('image/')) {
         alert('❌ Please select a valid image file');
         imageFileInput.value = '';
         return;
+
+*/
+    if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            document.getElementById('uploaded-face').src = e.target.result;
+            mode2dBtn.click(); 
+        };
+        reader.readAsDataURL(file);
+
     }
     
     if (file.size > 5 * 1024 * 1024) {
@@ -571,10 +1020,19 @@ mode2dBtn.addEventListener('click', () => {
         alert("Please upload an image first!");
         return;
     }
+    /*
+
     canvasContainer.classList.add('hidden');
     faceContainer.classList.remove('hidden');
     mode2dBtn.classList.add('active');
     mode3dBtn.classList.remove('active');
+
+*/
+    canvasContainer.style.display = 'block';
+    faceContainer.style.display = 'none';
+    mode2dBtn.style.backgroundColor = '#007bff';
+    mode3dBtn.style.backgroundColor = '#6c757d';
+
 });
 
 // ==========================================

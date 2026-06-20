@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+<!---
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +8,9 @@
     <link rel="stylesheet" href="./style.css">
   </head>
   <body>
-    <!-- MODE SWITCHER (Top Center) -->
+    <!- MODE SWITCHER (Top Center) -->
+<!---
+
     <div class="mode-switcher">
         <button id="avatarModeBtn" class="mode-btn active">🤖 Avatar Chat</button>
         <button id="liveModeBtn" class="mode-btn">📹 Live Communication</button>
@@ -15,21 +18,30 @@
 
     <div id="loading">Loading 3D Avatar...</div>
     
-    <!-- ========================================== -->
+    <!- ========================================== -->
     <!-- MODE 1: AVATAR CHAT (Current System) -->
     <!-- ========================================== -->
-    <div id="avatarMode" class="mode-container active">
-        <!-- LEFT SIDE: Avatar Area -->
-        <div id="canvas-container"></div>
+<!---
 
-        <!-- 2D Face with Aura and Badge -->
+    <div id="avatarMode" class="mode-container active">
+        <!- LEFT SIDE: Avatar Area -->
+<!---
+
+        <div id="canvas-container"></div>
+<!-
+
+        <!- 2D Face with Aura and Badge -->
+<!---
+
         <div id="face-container">
             <div id="face-aura"></div>
             <img id="uploaded-face" src="" alt="User Face">
             <div id="mode-badge">💼</div>
         </div>
 
-        <!-- RIGHT SIDE: Chat Panel -->
+        <!- RIGHT SIDE: Chat Panel -->
+<!---
+
         <div id="chat-wrapper">
             <div id="chat-container"></div>
             
@@ -47,10 +59,14 @@
 
                     <input type="text" id="userInput" placeholder="Type here...">
                     
-                    <!-- Hidden File Input for Images Only -->
+                    <!- Hidden File Input for Images Only -->
+<!---
+
                     <input type="file" id="imageFile" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp,image/*" class="hidden-file-input">
                     
-                    <!-- Action Buttons -->
+                    <!- Action Buttons -->
+<!---
+
                     <button type="button" id="recordBtn" title="Record Voice" class="record-btn">🎙️</button>
                     <button type="button" id="imageUploadBtn" title="Upload Image">🖼️</button>
                     <button type="button" id="speakBtn">Send</button>
@@ -59,11 +75,15 @@
         </div>
     </div>
 
-    <!-- ========================================== -->
+    <!- ========================================== -->
     <!-- MODE 2: LIVE COMMUNICATION (Zoom-Style) -->
     <!-- ========================================== -->
+<!---
+
     <div id="liveMode" class="mode-container">
-        <!-- LEFT SIDE: Interviewer (HR) -->
+        <!- LEFT SIDE: Interviewer (HR) -->
+<!---
+
         <div class="participant-panel">
             <div class="participant-label">🇯 Interviewer (HR)</div>
             <div class="video-container" id="hrVideoContainer">
@@ -88,7 +108,9 @@
             </div>
         </div>
 
-        <!-- RIGHT SIDE: Candidate (Employee) -->
+        <!-RIGHT SIDE: Candidate (Employee) -->
+<!---
+
         <div class="participant-panel">
             <div class="participant-label">🇺 Candidate (Employee)</div>
             <div class="video-container" id="candidateVideoContainer">
@@ -112,7 +134,9 @@
             </div>
         </div>
 
-        <!-- CONTROL BAR (Bottom) -->
+        <!- CONTROL BAR (Bottom) -->
+<!---
+
         <div class="live-controls">
             <button type="button" id="toggleMicBtn" class="control-btn">🎤 Mute</button>
             <button type="button" id="toggleCamBtn" class="control-btn">📹 Turn Off Camera</button>
@@ -122,7 +146,9 @@
         </div>
     </div>
 
-    <!-- OLD 3D/2D TOGGLE (Only visible in Avatar Mode) -->
+     OLD 3D/2D TOGGLE (Only visible in Avatar Mode) -->
+<!---
+
     <div class="mode-toggle hidden">
         <span>Avatar Mode:</span>
         <button type="button" id="mode3dBtn" class="mode-toggle-btn active">3D</button>
@@ -131,4 +157,486 @@
 
     <script type="module" src="/main.js"></script> 
   </body>
+=======
+-->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My AI Avatar</title>
+  <style>
+    :root {
+      --bg-cover: url('images/pexels-bruthethe-1910225.jpg');
+      --primary: #7c6aff;
+      --primary-hover: #8d7dff;
+      --bg-dark: rgba(10, 10, 30, 0.65);
+      --text-primary: #ffffff;
+      --text-secondary: rgba(255, 255, 255, 0.55);
+      --border: rgba(255, 255, 255, 0.12);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      min-height: 100vh;
+      background: var(--bg-cover);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at center,
+        rgba(0,0,0,0.1) 0%,
+        rgba(0,0,0,0.45) 100%);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .cover-card {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 650px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 3rem 2.5rem;
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5);
+    }
+
+    .cover-header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .cover-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #a89fff;
+      margin-bottom: 12px;
+    }
+
+    .cover-title {
+      font-size: 42px;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.1;
+      margin-bottom: 10px;
+    }
+
+    .cover-sub {
+      font-size: 15px;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    .section {
+      margin-bottom: 2rem;
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.4);
+      margin-bottom: 14px;
+    }
+
+    .section-label::before {
+      content: '';
+      width: 3px;
+      height: 12px;
+      border-radius: 2px;
+      background: var(--primary);
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .option-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .option-card:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+
+    .option-card.selected {
+      background: rgba(124, 106, 255, 0.2);
+      border-color: var(--primary);
+      color: var(--text-primary);
+      box-shadow: 0 4px 16px rgba(124, 106, 255, 0.25);
+    }
+
+    .option-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    .option-card.selected .option-icon {
+      background: rgba(124, 106, 255, 0.3);
+    }
+
+    .option-label {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .option-check {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .option-card.selected .option-check {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .option-check::after {
+      content: '';
+      display: none;
+      width: 4px;
+      height: 8px;
+      border: 2px solid #fff;
+      border-top: none;
+      border-left: none;
+      transform: rotate(45deg) translateY(-1px);
+    }
+
+    .option-card.selected .option-check::after {
+      display: block;
+    }
+
+    /* Sub-options container (hidden by default) */
+    .sub-options {
+      margin-top: 16px;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      animation: slideDown 0.3s ease;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .sub-options.hidden {
+      display: none;
+    }
+
+    .start-btn {
+      width: 100%;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary) 0%, #5b4ee0 100%);
+      color: var(--text-primary);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      letter-spacing: 0.02em;
+      box-shadow: 0 4px 24px rgba(124, 106, 255, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 1rem;
+    }
+
+    .start-btn:hover {
+      background: linear-gradient(135deg, var(--primary-hover) 0%, #6b5ef0 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(124, 106, 255, 0.5);
+    }
+
+    .start-btn:active {
+      transform: translateY(0);
+    }
+
+    .arrow {
+      font-size: 18px;
+      transition: transform 0.2s;
+      display: inline-block;
+    }
+
+    .start-btn:hover .arrow {
+      transform: translateX(5px);
+    }
+
+    .cover-footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.25);
+    }
+
+    @media (max-width: 640px) {
+      .cover-card {
+        padding: 2rem 1.5rem;
+        border-radius: 18px;
+      }
+      .cover-title {
+        font-size: 32px;
+      }
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="cover-card">
+    <div class="cover-header">
+      <p class="cover-eyebrow">✦ AI-Powered Avatar</p>
+      <h1 class="cover-title">My AI Avatar</h1>
+      <p class="cover-sub">Choose your experience to get started</p>
+    </div>
+
+    <!-- Display Mode -->
+    <div class="section">
+      <div class="section-label">Display Mode</div>
+      <div class="options-grid" id="modeCards">
+        <div class="option-card selected" data-mode="3d">
+          <div class="option-icon">🧊</div>
+          <span class="option-label">3D Avatar</span>
+          <div class="option-check"></div>
+        </div>
+        <div class="option-card" data-mode="2d">
+          <div class="option-icon">🖼️</div>
+          <span class="option-label">2D Photo</span>
+          <div class="option-check"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Persona -->
+    <div class="section">
+      <div class="section-label">Persona</div>
+      <div class="options-grid" id="personaCards">
+        <div class="option-card selected" data-persona="Tutor">
+          <div class="option-icon">🎓</div>
+          <span class="option-label">Education Assistant</span>
+          <div class="option-check"></div>
+        </div>
+        <div class="option-card" data-persona="Business">
+          <div class="option-icon">💼</div>
+          <span class="option-label">Business Guide</span>
+          <div class="option-check"></div>
+        </div>
+        <div class="option-card" data-persona="Casual">
+          <div class="option-icon">😎</div>
+          <span class="option-label">Casual Friend</span>
+          <div class="option-check"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tutor Mode (Only shown when Education Assistant is selected) -->
+    <div class="section" id="tutorModeSection" style="display: none;">
+      <div class="section-label">Mode</div>
+      <div class="options-grid" id="tutorModeCards">
+        <div class="option-card selected" data-tutormode="general">
+          <div class="option-icon">📚</div>
+          <span class="option-label">General Knowledge</span>
+          <div class="option-check"></div>
+        </div>
+        <div class="option-card" data-tutormode="language">
+          <div class="option-icon">🌍</div>
+          <span class="option-label">Language Learning</span>
+          <div class="option-check"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Learning Language (Only shown when Language Learning is selected) -->
+    <div class="section" id="learningLanguageSection" style="display: none;">
+      <div class="section-label">Learning</div>
+      <div class="options-grid" id="learningLanguageCards">
+        <div class="option-card selected" data-learninglang="Japanese">
+          <div class="option-icon">🇯🇵</div>
+          <span class="option-label">Japanese</span>
+          <div class="option-check"></div>
+        </div>
+        <div class="option-card" data-learninglang="English">
+          <div class="option-icon">🇬🇧</div>
+          <span class="option-label">English</span>
+          <div class="option-check"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Response Language -->
+    <div class="section">
+      <div class="section-label">Response Language</div>
+      <div class="options-grid" id="languageCards">
+        <div class="option-card selected" data-language="English">
+          <div class="option-icon">🇬🇧</div>
+          <span class="option-label">English</span>
+          <div class="option-check"></div>
+        </div>
+        <div class="option-card" data-language="Japanese">
+          <div class="option-icon">🇯🇵</div>
+          <span class="option-label">Japanese</span>
+          <div class="option-check"></div>
+        </div>
+      </div>
+    </div>
+
+    <button class="start-btn" id="startBtn">
+      Launch Avatar <span class="arrow">→</span>
+    </button>
+
+    <p class="cover-footer">Your selection is saved and applied automatically</p>
+  </div>
+
+  <script>
+    let selectedMode = '3d';
+    let selectedPersona = 'Tutor';
+    let selectedLanguage = 'English';
+    let selectedTutorMode = 'general';
+    let selectedLearningLang = 'Japanese';
+
+    const tutorModeSection = document.getElementById('tutorModeSection');
+    const learningLanguageSection = document.getElementById('learningLanguageSection');
+
+    function updateTutorVisibility() {
+      if (selectedPersona === 'Tutor') {
+        tutorModeSection.style.display = 'block';
+        if (selectedTutorMode === 'language') {
+          learningLanguageSection.style.display = 'block';
+        } else {
+          learningLanguageSection.style.display = 'none';
+        }
+      } else {
+        tutorModeSection.style.display = 'none';
+        learningLanguageSection.style.display = 'none';
+      }
+    }
+
+    // Mode selection
+    document.querySelectorAll('#modeCards .option-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('#modeCards .option-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedMode = card.dataset.mode;
+      });
+    });
+
+    // Persona selection
+    document.querySelectorAll('#personaCards .option-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('#personaCards .option-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedPersona = card.dataset.persona;
+        updateTutorVisibility();
+      });
+    });
+
+    // Tutor Mode selection
+    document.querySelectorAll('#tutorModeCards .option-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('#tutorModeCards .option-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedTutorMode = card.dataset.tutormode;
+        updateTutorVisibility();
+      });
+    });
+
+    // Learning Language selection
+    document.querySelectorAll('#learningLanguageCards .option-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('#learningLanguageCards .option-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedLearningLang = card.dataset.learninglang;
+      });
+    });
+
+    // Response Language selection
+    document.querySelectorAll('#languageCards .option-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('#languageCards .option-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedLanguage = card.dataset.language;
+      });
+    });
+
+    // Launch button
+    document.getElementById('startBtn').addEventListener('click', () => {
+      const params = new URLSearchParams({
+        mode: selectedMode,
+        persona: selectedPersona,
+        language: selectedLanguage,
+        tutormode: selectedTutorMode,
+        learninglang: selectedLearningLang
+      });
+      window.location.href = `app.html?${params.toString()}`;
+    });
+
+    // Initialize visibility
+    updateTutorVisibility();
+  </script>
+
+</body>
+
 </html>

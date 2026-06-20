@@ -13,7 +13,10 @@ __pycache__/
 *.pyc
 *.env
 .env
+<<<<<<< HEAD
 
+=======
+>>>>>>> main
 
 node_modules
 dist
