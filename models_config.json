@@ -16,5 +16,5 @@
       "provider": "openai"
     }
   ],
-  "default_model": "google/gemini-2.5-flash"
+  "default_model": "nvidia/meta/llama-3.1-70b-instruct"
 }

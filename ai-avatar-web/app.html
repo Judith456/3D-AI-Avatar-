@@ -16,10 +16,16 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-      min-height: 100vh; background: var(--bg-default);
-      background-size: cover; background-position: center; background-repeat: no-repeat;
-      background-attachment: fixed; display: flex; flex-direction: column;
-      overflow: hidden; transition: background 0.5s ease;
+      min-height: 100vh; 
+      background: var(--bg-default);
+      background-size: cover; 
+      background-position: center; 
+      background-repeat: no-repeat;
+      background-attachment: fixed; 
+      display: flex; 
+      flex-direction: column;
+      overflow: hidden; 
+      transition: background 0.5s ease;
     }
 
     #loading {
@@ -27,16 +33,50 @@
       background: rgba(0,0,0,0.7); font-size: 20px; color: #fff;
     }
 
-    #canvas-container {
-      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-      display: block; z-index: 1; overflow: hidden;
+    .main-content {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      height: calc(100vh - 140px); /* Leave space for controls bar */
     }
-    #canvas-container canvas { width: 100% !important; height: 100% !important; display: block; }
+
+    .avatar-side {
+      flex: 0 0 50%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.2);
+      min-width: 400px;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    #canvas-container canvas { 
+      width: 100% !important; 
+      height: 100% !important; 
+      display: block; 
+    }
 
     #face-container {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 300px; height: 300px; border-radius: 50%;
-      border: 6px solid #007bff; background: #333; display: none; z-index: 1; overflow: visible;
+      position: absolute; 
+      top: 50%; 
+      left: 50%; 
+      transform: translate(-50%, -50%);
+      width: 300px; 
+      height: 300px; 
+      border-radius: 50%;
+      border: 6px solid #007bff; 
+      background: #333; 
+      display: none; 
+      z-index: 1; 
+      overflow: visible;
     }
     #face-aura {
       position: absolute; top: -25px; left: -25px; right: -25px; bottom: -25px;
@@ -53,52 +93,349 @@
       box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10;
     }
 
-    .topbar {
-      position: relative; z-index: 10; display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 20px; background: rgba(0,0,0,0.45);
-      border-bottom: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(6px);
-    }
-    .topbar-left { display: flex; align-items: center; gap: 10px; }
-
-    .pill { display: flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 20px; font-size: 13px; }
-    .pill-persona { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.85); }
-    .pill-mode { background: rgba(124,106,255,0.25); color: #c4baff; border: 1px solid rgba(124,106,255,0.4); }
-
-    .home-btn {
-      display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px;
-      font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.85);
-      border: 1px solid rgba(255,255,255,0.18); cursor: pointer; text-decoration: none;
+    .response-side {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: rgba(0,0,0,0.6);
+      border-left: 1px solid rgba(255,255,255,0.1);
+      overflow: hidden;
+      position: relative;
     }
 
-    .controls-bar {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
-      display: flex; flex-direction: column; align-items: center;
-      padding: 12px 16px 16px; background: rgba(0,0,0,0.5);
-      border-top: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(8px); gap: 10px;
+    .response-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 80px 20px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .response-content::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .response-content::-webkit-scrollbar-track {
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+    }
+
+    .response-content::-webkit-scrollbar-thumb {
+      background: rgba(124,106,255,0.6);
+      border-radius: 4px;
+    }
+
+    .response-content::-webkit-scrollbar-thumb:hover {
+      background: rgba(124,106,255,0.8);
     }
 
     #responseArea {
-      display: none; width: 100%; max-width: 640px; background: rgba(0,0,0,0.4);
-      border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 12px 16px;
-      max-height: 100px; overflow-y: auto;
+      display: none;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 15px;
+      width: 100%;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
     }
-    #textEn { margin: 0 0 6px; font-size: 14px; color: rgba(255,255,255,0.85); font-weight: bold; }
-    #textJa { margin: 0; font-size: 13px; color: #ff8a80; }
 
-    /* Quiz Modal */
-    #quizModal {
+    #responseArea.show {
+      display: block;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    #textEn { 
+      margin: 0 0 15px; 
+      font-size: 15px; 
+      color: #ffffff; 
+      font-weight: 400;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    #textJa { 
+      margin: 0; 
+      font-size: 14px; 
+      color: #90caf9;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex; 
+      align-items: center; 
+      justify-content: space-between;
+      padding: 12px 20px; 
+      background: rgba(0,0,0,0.6);
+      border-bottom: 1px solid rgba(255,255,255,0.1); 
+      backdrop-filter: blur(10px);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+
+    .pill { 
+      display: flex; 
+      align-items: center; 
+      gap: 6px; 
+      padding: 6px 14px; 
+      border-radius: 20px; 
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .pill-persona { background: rgba(255,255,255,0.15); color: rgba(255,255,255,0.9); }
+    .pill-mode { background: rgba(124,106,255,0.3); color: #c4baff; border: 1px solid rgba(124,106,255,0.5); }
+
+    .home-btn {
+      display: flex; 
+      align-items: center; 
+      gap: 6px; 
+      padding: 8px 16px; 
+      border-radius: 8px;
+      font-size: 13px; 
+      font-weight: 600; 
+      background: rgba(255,255,255,0.1); 
+      color: rgba(255,255,255,0.9);
+      border: 1px solid rgba(255,255,255,0.2); 
+      cursor: pointer; 
+      text-decoration: none;
+    }
+    .home-btn:hover { background: rgba(255,255,255,0.2); color: #fff; }
+
+    /* FULL WIDTH CONTROLS BAR */
+    .controls-bar {
+      width: 100%;
+      background: rgba(0,0,0,0.85);
+      border-top: 1px solid rgba(255,255,255,0.15);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 15px 30px;
+      flex-shrink: 0;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .control-row {
+      display: flex; 
+      align-items: center; 
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    
+    #languageSelect, #tutorModeSelect, #learningLangSelect {
+      padding: 8px 14px; 
+      border-radius: 8px; 
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2); 
+      color: #fff; 
+      font-size: 13px;
+      outline: none; 
+      cursor: pointer;
+    }
+    
+    #languageSelect option, #tutorModeSelect option, #learningLangSelect option { 
+      background: #1a1a2e; 
+      color: #fff; 
+    }
+
+    .input-row { 
+      display: flex; 
+      gap: 10px; 
+      align-items: center; 
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    
+    input[type="text"] {
+      flex: 1; 
+      min-width: 200px; 
+      max-width: 400px;
+      padding: 12px 16px; 
+      font-size: 15px; 
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2); 
+      border-radius: 10px; 
+      color: #fff; 
+      outline: none;
+    }
+    
+    input[type="text"]::placeholder { color: rgba(255,255,255,0.4); }
+    input[type="text"]:focus { 
+      border-color: rgba(124,106,255,0.7);
+      background: rgba(255,255,255,0.15);
+    }
+    
+    input[type="file"] { display: none; }
+
+    .btn-icon {
+      padding: 12px 15px; 
+      font-size: 18px; 
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2); 
+      border-radius: 10px; 
+      cursor: pointer;
+      color: #fff; 
+      transition: all 0.2s;
+    }
+    
+    .btn-icon:hover { 
+      background: rgba(255,255,255,0.2);
+      transform: translateY(-2px);
+    }
+
+    .toggle-btn {
+      padding: 12px 15px;
+      font-size: 18px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px;
+      cursor: pointer;
+      color: #fff;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 48px;
+    }
+
+    .toggle-btn:hover {
+      background: rgba(255,255,255,0.2);
+      transform: translateY(-2px);
+    }
+
+    .toggle-btn.active {
+      background: rgba(124,106,255,0.3);
+      border-color: rgba(124,106,255,0.6);
+    }
+
+    .toggle-btn.muted {
+      background: rgba(244,67,54,0.3);
+      border-color: rgba(244,67,54,0.6);
+    }
+
+    .toggle-btn.hidden-text {
+      background: rgba(255,152,0,0.3);
+      border-color: rgba(255,152,0,0.6);
+    }
+
+    #speakBtn {
+      padding: 12px 24px; 
+      font-size: 14px; 
+      font-weight: 600; 
+      background: linear-gradient(135deg, #7c6aff 0%, #5b4ee0 100%); 
+      color: #fff;
+      border: none; 
+      border-radius: 10px; 
+      cursor: pointer; 
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    
+    #speakBtn:hover  { 
+      background: linear-gradient(135deg, #8d7dff 0%, #6b5ef0 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(124,106,255,0.4);
+    }
+    
+    #speakBtn:active { transform: translateY(0); }
+    #speakBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    #quizBtn {
+      padding: 12px 24px; 
+      font-size: 14px; 
+      font-weight: 600; 
+      background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%); 
+      color: #fff;
+      border: none; 
+      border-radius: 10px; 
+      cursor: pointer; 
+      transition: all 0.2s;
+      white-space: nowrap;
+      display: none;
+    }
+    
+    #quizBtn:hover { 
+      background: linear-gradient(135deg, #5dbf61 0%, #4db852 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(76,175,80,0.4);
+    }
+    
+    #quizBtn.show { display: block; }
+
+    .persona-bar { display: flex; align-items: center; gap: 8px; }
+    
+    .persona-btn {
+      padding: 8px 16px; 
+      border-radius: 8px; 
+      font-size: 13px; 
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15); 
+      color: rgba(255,255,255,0.7);
+      cursor: pointer; 
+      transition: all 0.2s;
+    }
+    
+    .persona-btn:hover  { 
+      background: rgba(255,255,255,0.2); 
+      color: #fff; 
+    }
+    
+    .persona-btn.active { 
+      background: rgba(124,106,255,0.3); 
+      border-color: rgba(124,106,255,0.6); 
+      color: #fff; 
+    }
+
+    @media (max-width: 768px) {
+      .main-content {
+        flex-direction: column;
+      }
+      
+      .avatar-side {
+        flex: 0 0 40vh;
+        min-height: 300px;
+        min-width: auto;
+      }
+      
+      .response-side {
+        flex: 1;
+        border-left: none;
+        border-top: 1px solid rgba(255,255,255,0.1);
+      }
+    }
+
+    #quizModal, #materialsModal {
       display: none;
       position: fixed;
       inset: 0;
       z-index: 1000;
-      background: rgba(0,0,0,0.8);
+      background: rgba(0,0,0,0.85);
       backdrop-filter: blur(8px);
       align-items: center;
       justify-content: center;
       padding: 20px;
     }
 
-    #quizModal.active {
+    #quizModal.active, #materialsModal.active {
       display: flex;
     }
 
@@ -250,113 +587,92 @@
       margin: 1rem 0;
     }
 
-    .control-row {
-      display: flex; align-items: center; gap: 10px;
-      width: 100%; max-width: 640px; justify-content: center; flex-wrap: wrap;
-    }
-    #languageSelect, #tutorModeSelect, #learningLangSelect {
-      padding: 6px 12px; border-radius: 20px; background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 13px;
-      outline: none; cursor: pointer;
-    }
-    #languageSelect option, #tutorModeSelect option, #learningLangSelect option { 
-      background: #1a1a2e; color: #fff; 
+    .material-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      margin-bottom: 10px;
+      transition: all 0.2s;
     }
 
-    .input-row { display: flex; gap: 8px; width: 100%; max-width: 640px; align-items: center; flex-wrap: wrap; }
-    input[type="text"] {
-      flex: 1; min-width: 200px; padding: 11px 14px; font-size: 15px; background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; color: #fff; outline: none;
+    .material-item:hover {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(124,106,255,0.5);
     }
-    input[type="text"]::placeholder { color: rgba(255,255,255,0.35); }
-    input[type="text"]:focus { border-color: rgba(124,106,255,0.7); }
-    input[type="file"] { display: none; }
 
-    .btn-icon {
-      padding: 11px 13px; font-size: 18px; background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; cursor: pointer;
-      color: #fff; transition: background 0.2s;
+    .material-info {
+      flex: 1;
     }
-    .btn-icon:hover { background: rgba(255,255,255,0.18); }
 
-    #speakBtn {
-      padding: 11px 20px; font-size: 14px; font-weight: 600; background: #7c6aff; color: #fff;
-      border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s, transform 0.15s;
-      white-space: nowrap;
+    .material-name {
+      font-size: 14px;
+      color: #fff;
+      font-weight: 500;
+      margin-bottom: 4px;
     }
-    #speakBtn:hover  { background: #6b58ee; }
-    #speakBtn:active { transform: scale(0.97); }
-    #speakBtn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    #quizBtn {
-      padding: 11px 20px; font-size: 14px; font-weight: 600; background: #4CAF50; color: #fff;
-      border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s, transform 0.15s;
-      white-space: nowrap;
-      display: none;
+    .material-details {
+      font-size: 12px;
+      color: rgba(255,255,255,0.5);
     }
-    #quizBtn:hover { background: #45a049; }
-    #quizBtn:active { transform: scale(0.97); }
-    #quizBtn.show { display: block; }
 
-    .persona-bar { display: flex; align-items: center; gap: 8px; }
-    .persona-btn {
-      padding: 6px 14px; border-radius: 20px; font-size: 13px; background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.65);
-      cursor: pointer; transition: all 0.2s;
+    .material-delete {
+      background: rgba(244,67,54,0.2);
+      border: 1px solid rgba(244,67,54,0.5);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
     }
-    .persona-btn:hover  { background: rgba(255,255,255,0.14); color: #fff; }
-    .persona-btn.active { background: rgba(124,106,255,0.3); border-color: rgba(124,106,255,0.6); color: #fff; }
 
-    @media (max-width: 480px) {
-      .topbar { padding: 10px 12px; }
-      .input-row { flex-wrap: wrap; }
-      #face-container { width: 220px; height: 220px; }
-      .quiz-container { padding: 1.5rem; }
+    .material-delete:hover {
+      background: rgba(244,67,54,0.4);
+      border-color: rgba(244,67,54,0.8);
     }
+
   </style>
 </head>
 <body>
 
   <div id="loading">Loading Avatar...</div>
-  <div id="canvas-container"></div>
 
-  <div id="face-container">
-    <div id="face-aura"></div>
-    <img id="uploaded-face" src="" alt="User Face">
-    <div id="mode-badge">💼</div>
-  </div>
-
-  <!-- Quiz Modal -->
-  <div id="quizModal">
-    <div class="quiz-container">
-      <div class="quiz-header">
-        <div class="quiz-title">📝 Quiz Time!</div>
-        <div class="quiz-score" id="quizScore">Score: 0/0</div>
-        <button class="quiz-close" id="quizClose">×</button>
+  <div class="main-content">
+    <div class="avatar-side">
+      <div id="canvas-container"></div>
+      
+      <div id="face-container">
+        <div id="face-aura"></div>
+        <img id="uploaded-face" src="" alt="User Face">
+        <div id="mode-badge">💼</div>
       </div>
-      <div id="quizContent">
-        <div class="quiz-question" id="quizQuestion"></div>
-        <div class="quiz-options" id="quizOptions"></div>
-        <div class="quiz-feedback" id="quizFeedback"></div>
-        <button class="quiz-next-btn" id="quizNext">Next Question →</button>
+    </div>
+
+    <div class="response-side">
+      <div class="topbar">
+        <div class="topbar-left">
+          <span class="pill pill-persona" id="personaPill">🎓 Friendly Tutor</span>
+          <span class="pill pill-mode" id="modePill">🧊 3D Avatar</span>
+        </div>
+        <a class="home-btn" href="index.html">⌂ Home</a>
+      </div>
+
+      <div class="response-content">
+        <div id="responseArea">
+          <p id="textEn"></p>
+          <p id="textJa"></p>
+        </div>
       </div>
     </div>
   </div>
 
-  <div class="topbar">
-    <div class="topbar-left">
-      <span class="pill pill-persona" id="personaPill">🎓 Friendly Tutor</span>
-      <span class="pill pill-mode"    id="modePill">🧊 3D Avatar</span>
-    </div>
-    <a class="home-btn" href="index.html">⌂ Home</a>
-  </div>
-
+  <!-- FULL WIDTH CONTROLS BAR -->
   <div class="controls-bar">
-    <div id="responseArea">
-      <p id="textEn"></p>
-      <p id="textJa"></p>
-    </div>
-
     <div class="control-row">
       <select id="languageSelect">
         <option value="English">🇬🇧 English</option>
@@ -377,22 +693,67 @@
     <div class="input-row">
       <div class="persona-bar">
         <button class="persona-btn active" data-persona="Tutor">🎓</button>
-        <button class="persona-btn"        data-persona="Business">💼</button>
-        <button class="persona-btn"        data-persona="Casual">😎</button>
+        <button class="persona-btn" data-persona="Business">💼</button>
+        <button class="persona-btn" data-persona="Casual">😎</button>
       </div>
 
       <input type="text" id="userInput" placeholder="Type your question...">
 
+      <!-- Material Upload Buttons -->
+      <input type="file" id="materialFile" accept=".pdf,.docx,.doc,.txt" multiple>
+      <button class="btn-icon" id="materialUploadBtn" title="Upload course materials (PDF, DOCX, TXT)">📚</button>
+      <button class="btn-icon" id="viewMaterialsBtn" title="View uploaded materials">📋</button>
+
+      <!-- Audio Upload -->
       <input type="file" id="audioFile" accept="audio/*">
-      <button class="btn-icon" id="uploadBtn" title="Upload audio"
-              onclick="document.getElementById('audioFile').click()">📁</button>
+      <button class="btn-icon" id="uploadBtn" title="Upload audio">📁</button>
 
+      <!-- Image Upload -->
       <input type="file" id="imageFile" accept="image/*">
-      <button class="btn-icon" title="Upload face photo" id="imageUploadBtn"
-              onclick="document.getElementById('imageFile').click()">🖼️</button>
+      <button class="btn-icon" title="Upload face photo" id="imageUploadBtn">🖼️</button>
 
+      <!-- Toggle Buttons -->
+      <button class="toggle-btn active" id="audioToggleBtn" title="Toggle Audio">🔊</button>
+      <button class="toggle-btn active" id="textToggleBtn" title="Toggle Text">📝</button>
+
+      <!-- Action Buttons -->
       <button id="quizBtn">📝 Quiz Me</button>
-      <button id="speakBtn">Ask &amp; Speak</button>
+      <button id="speakBtn">Ask & Speak</button>
+    </div>
+  </div>
+
+  <!-- Quiz Modal -->
+  <div id="quizModal">
+    <div class="quiz-container">
+      <div class="quiz-header">
+        <div class="quiz-title">📝 Quiz Time!</div>
+        <div class="quiz-score" id="quizScore">Score: 0/0</div>
+        <button class="quiz-close" id="quizClose">×</button>
+      </div>
+      <div id="quizContent">
+        <div class="quiz-question" id="quizQuestion"></div>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-feedback" id="quizFeedback"></div>
+        <button class="quiz-next-btn" id="quizNext">Next Question →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Materials Modal -->
+  <div id="materialsModal">
+    <div class="quiz-container">
+      <div class="quiz-header">
+        <div class="quiz-title">📚 Uploaded Materials</div>
+        <button class="quiz-close" id="materialsClose">×</button>
+      </div>
+      <div id="materialsList" style="max-height: 400px; overflow-y: auto;">
+        <p style="color: rgba(255,255,255,0.5); text-align: center; padding: 20px;">
+          No materials uploaded yet
+        </p>
+      </div>
+      <button class="quiz-next-btn show" id="clearAllMaterialsBtn" style="margin-top: 15px; background: linear-gradient(135deg, #F44336 0%, #D32F2F 100%);">
+        🗑️ Clear All Materials
+      </button>
     </div>
   </div>
 
@@ -412,20 +773,21 @@
       Casual: { label: '😎 Casual Friend', bg: "url('images/pexels-cottonbro-cg-studio-8830979.jpg')", aura: 'rgba(255, 0, 128, 0.5)', badge: '😎' }
     };
 
-    const params      = new URLSearchParams(window.location.search);
-    let currentMode   = params.get('mode')    || '3d';
-    let currentPersona= params.get('persona') || 'Tutor';
+    const params = new URLSearchParams(window.location.search);
+    let currentMode = params.get('mode') || '3d';
+    let currentPersona = params.get('persona') || 'Tutor';
     let currentLanguage = params.get('language') || 'English';
     let currentTutorMode = params.get('tutormode') || 'general';
     let currentLearningLang = params.get('learninglang') || 'Japanese';
 
-    // Quiz state
     let quizState = {
       questions: [],
       currentIndex: 0,
       score: 0,
       totalAnswered: 0
     };
+
+    let conversationHistory = [];
 
     function syncPersonaSelect(key) {
       const sel = document.getElementById('personaSelect');
@@ -449,9 +811,9 @@
       document.body.style.backgroundRepeat = 'no-repeat';
       document.body.style.backgroundAttachment = "fixed";
 
-      const aura  = document.getElementById('face-aura');
+      const aura = document.getElementById('face-aura');
       const badge = document.getElementById('mode-badge');
-      if (aura)  aura.style.background = p.aura;
+      if (aura) aura.style.background = p.aura;
       if (badge) badge.innerText = p.badge;
 
       document.getElementById('personaPill').textContent = p.label;
@@ -486,7 +848,7 @@
       const is3d = m === '3d';
 
       document.getElementById('canvas-container').style.display = is3d ? 'block' : 'none';
-      document.getElementById('face-container').style.display   = is3d ? 'none'  : 'block';
+      document.getElementById('face-container').style.display = is3d ? 'none' : 'block';
       document.getElementById('modePill').textContent = is3d ? '🧊 3D Avatar' : '🖼️ 2D Photo';
 
       if (is3d) document.getElementById('mode3dBtn').click();
@@ -523,19 +885,16 @@
         currentMode = '2d';
         document.getElementById('modePill').textContent = '🖼️ 2D Photo';
         document.getElementById('canvas-container').style.display = 'none';
-        document.getElementById('face-container').style.display   = 'block';
+        document.getElementById('face-container').style.display = 'block';
       };
       reader.readAsDataURL(this.files[0]);
     });
 
-    // Quiz functionality
     document.getElementById('quizBtn').addEventListener('click', async () => {
-      // Check if there's enough conversation history
       if (conversationHistory.length < 4) {
-        alert('Please have a conversation first so I can create relevant quiz questions for you! Try asking a few questions before taking the quiz.');
+        alert('Please have a conversation first so I can create relevant quiz questions for you!');
         return;
       }
-      
       await startQuiz();
     });
 
@@ -655,7 +1014,6 @@
       `;
     }
 
-    // Initialize
     document.getElementById('languageSelect').value = currentLanguage;
     document.getElementById('tutorModeSelect').value = currentTutorMode;
     document.getElementById('learningLangSelect').value = currentLearningLang;
