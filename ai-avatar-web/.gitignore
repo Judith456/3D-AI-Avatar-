@@ -13,10 +13,7 @@ __pycache__/
 *.pyc
 *.env
 .env
-<<<<<<< HEAD
 
-=======
->>>>>>> main
 
 node_modules
 dist
@@ -41,3 +38,4 @@ static/*.m4a
 *.njsproj
 *.sln
 *.sw?
+improvements.txt
