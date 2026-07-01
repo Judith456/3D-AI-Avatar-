@@ -1,5 +1,3 @@
-//main.js modified code
-
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -434,47 +432,6 @@ const uploadBtn = document.getElementById('uploadBtn');
 const audioFileInput = document.getElementById('audioFile');
 const personaSelect = document.getElementById('personaSelect');
 
-// ==========================================
-// NEW: TOGGLE STATE VARIABLES
-// ==========================================
-let audioEnabled = true;
-let textEnabled = true;
-
-const audioToggleBtn = document.getElementById('audioToggleBtn');
-const textToggleBtn = document.getElementById('textToggleBtn');
-
-// Audio Toggle
-audioToggleBtn.addEventListener('click', () => {
-    audioEnabled = !audioEnabled;
-    if (audioEnabled) {
-        audioToggleBtn.innerText = '🔊';
-        audioToggleBtn.classList.remove('muted');
-        audioToggleBtn.classList.add('active');
-    } else {
-        audioToggleBtn.innerText = '🔇';
-        audioToggleBtn.classList.add('muted');
-        audioToggleBtn.classList.remove('active');
-    }
-    console.log(`🔊 Audio ${audioEnabled ? 'enabled' : 'disabled'}`);
-});
-
-// Text Toggle
-textToggleBtn.addEventListener('click', () => {
-    textEnabled = !textEnabled;
-    if (textEnabled) {
-        textToggleBtn.innerText = '📝';
-        textToggleBtn.classList.remove('hidden-text');
-        textToggleBtn.classList.add('active');
-        responseArea.style.display = 'block';
-    } else {
-        textToggleBtn.innerText = '📝';
-        textToggleBtn.classList.add('hidden-text');
-        textToggleBtn.classList.remove('active');
-        responseArea.style.display = 'none';
-    }
-    console.log(`📝 Text ${textEnabled ? 'enabled' : 'disabled'}`);
-});
-
 function applyPersona(key) {
     currentPersona = key;
     const p = PERSONAS[key];
@@ -564,17 +521,12 @@ speakBtn.addEventListener('click', async () => {
 
     speakBtn.innerText = "Thinking...";
     speakBtn.disabled = true;
-    
-    // Only hide response area if text is disabled
-    if (!textEnabled) {
-        responseArea.style.display = 'none';
-    } else {
-        responseArea.style.display = 'block';
-    }
+    responseArea.style.display = 'none'; 
 
     try {
       const selectedPersona = personaSelect.value;
       
+      // FIX: Read current values directly from the dropdowns
       const selectedLanguage = document.getElementById('languageSelect').value;
       const selectedTutorMode = document.getElementById('tutorModeSelect').value;
       const selectedLearningLang = document.getElementById('learningLangSelect').value;
@@ -628,46 +580,34 @@ speakBtn.addEventListener('click', async () => {
           textJa.innerText = data.text_ja;
       }
       
-      // Only show response area if text is enabled
-      if (textEnabled) {
-          responseArea.style.display = 'block';
-          responseArea.scrollTop = responseArea.scrollHeight;
-      }
+      responseArea.style.display = 'block';
+      // --- ADD THIS LINE TO AUTO-SCROLL ---
+      responseArea.scrollTop = responseArea.scrollHeight;
+      // -------------------------------------      
 
-      // ==========================================
-      // FIX: CHECK audioEnabled BEFORE PLAYING AUDIO
-      // ==========================================
-      if (audioEnabled) {
-          // Audio is enabled - play it
-          if (responseLang === "mixed") {
-              speakBtn.innerText = "🔊 Speaking...";
-              try {
-                  console.log("Playing mixed code-switched audio");
-                  await playAudioSequentially(data.audio_url_ja);
-              } catch (e) {
-                  console.error("Audio playback failed:", e);
-              }
-          } else {
-              speakBtn.innerText = "🔊 Speaking...";
-              try {
-                  if (data.audio_url_en) {
-                      console.log("Playing English");
-                      await playAudioSequentially(data.audio_url_en);
-                  }
-                  if (data.audio_url_ja) {
-                      console.log("Playing Japanese");
-                      await playAudioSequentially(data.audio_url_ja);
-                  }
-              } catch (e) {
-                  console.error("Audio playback failed:", e);
-              }
+      // Audio playback
+      if (responseLang === "mixed") {
+          speakBtn.innerText = "🔊 Speaking...";
+          try {
+              console.log("Playing mixed code-switched audio");
+              await playAudioSequentially(data.audio_url_ja);
+          } catch (e) {
+              console.error("Audio playback failed:", e);
           }
       } else {
-          // Audio is disabled - skip playback
-          console.log("🔇 Audio is disabled, skipping playback");
-          speakBtn.innerText = "🔇 Muted";
-          // Small delay so the user sees the "Muted" status
-          await new Promise(resolve => setTimeout(resolve, 500));
+          speakBtn.innerText = "🔊 Speaking...";
+          try {
+              if (data.audio_url_en) {
+                  console.log("Playing English");
+                  await playAudioSequentially(data.audio_url_en);
+              }
+              if (data.audio_url_ja) {
+                  console.log("Playing Japanese");
+                  await playAudioSequentially(data.audio_url_ja);
+              }
+          } catch (e) {
+              console.error("Audio playback failed:", e);
+          }
       }
     
       speakBtn.innerText = "Ask & Speak";
@@ -746,138 +686,3 @@ mode2dBtn.addEventListener('click', () => {
 });
 
 console.log("🚀 Initializing with persona:", currentPersona);
-
-
-// ==========================================
-// 8. MATERIAL UPLOAD & MANAGEMENT
-// ==========================================
-const materialFileInput = document.getElementById('materialFile');
-const materialUploadBtn = document.getElementById('materialUploadBtn');
-const viewMaterialsBtn = document.getElementById('viewMaterialsBtn');
-const materialsModal = document.getElementById('materialsModal');
-const materialsClose = document.getElementById('materialsClose');
-const materialsList = document.getElementById('materialsList');
-const clearAllMaterialsBtn = document.getElementById('clearAllMaterialsBtn');
-
-// Upload material
-materialUploadBtn.addEventListener('click', () => {
-    materialFileInput.click();
-});
-
-materialFileInput.addEventListener('change', async (event) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-    
-    materialUploadBtn.innerText = "⏳";
-    materialUploadBtn.disabled = true;
-    
-    for (const file of files) {
-        const formData = new FormData();
-        formData.append('file', file);
-        
-        try {
-            const response = await fetch('http://localhost:8000/upload', {
-                method: 'POST',
-                body: formData
-            });
-            const data = await response.json();
-            
-            if (data.error) {
-                alert(`❌ Error uploading ${file.name}: ${data.error}`);
-            } else {
-                console.log(`✅ Uploaded: ${data.filename} (${data.char_count} characters)`);
-                alert(`✅ Successfully uploaded: ${data.filename}\nExtracted ${data.char_count} characters`);
-            }
-        } catch (error) {
-            console.error('❌ Upload error:', error);
-            alert(`❌ Failed to upload ${file.name}`);
-        }
-    }
-    
-    materialUploadBtn.innerText = "📚";
-    materialUploadBtn.disabled = false;
-    materialFileInput.value = "";
-});
-
-// View materials
-viewMaterialsBtn.addEventListener('click', async () => {
-    try {
-        const response = await fetch('http://localhost:8000/materials');
-        const data = await response.json();
-        
-        if (data.materials.length === 0) {
-            materialsList.innerHTML = `
-                <p style="color: rgba(255,255,255,0.5); text-align: center; padding: 20px;">
-                    No materials uploaded yet.<br>
-                    Click the 📚 button to upload course materials.
-                </p>
-            `;
-        } else {
-            materialsList.innerHTML = data.materials.map((material, index) => `
-                <div class="material-item">
-                    <div class="material-info">
-                        <div class="material-name">${material.name}</div>
-                        <div class="material-details">
-                            ${material.type.toUpperCase()} • ${material.char_count.toLocaleString()} characters
-                        </div>
-                    </div>
-                    <button class="material-delete" onclick="deleteMaterial(${index})">🗑️ Delete</button>
-                </div>
-            `).join('');
-        }
-        
-        materialsModal.classList.add('active');
-    } catch (error) {
-        console.error('❌ Failed to load materials:', error);
-        alert('Failed to load materials list');
-    }
-});
-
-// Close materials modal
-materialsClose.addEventListener('click', () => {
-    materialsModal.classList.remove('active');
-});
-
-// Delete material
-window.deleteMaterial = async function(index) {
-    if (!confirm('Are you sure you want to delete this material?')) return;
-    
-    try {
-        const response = await fetch(`http://localhost:8000/materials/${index}`, {
-            method: 'DELETE'
-        });
-        const data = await response.json();
-        
-        if (data.success) {
-            console.log(`🗑️ Deleted: ${data.deleted}`);
-            viewMaterialsBtn.click(); // Refresh the list
-        } else {
-            alert(`❌ Error: ${data.error}`);
-        }
-    } catch (error) {
-        console.error('❌ Delete error:', error);
-        alert('Failed to delete material');
-    }
-};
-
-// Clear all materials
-clearAllMaterialsBtn.addEventListener('click', async () => {
-    if (!confirm('Are you sure you want to delete ALL uploaded materials?')) return;
-    
-    try {
-        const response = await fetch('http://localhost:8000/materials', {
-            method: 'DELETE'
-        });
-        const data = await response.json();
-        
-        if (data.success) {
-            console.log(`🗑️ Cleared ${data.cleared} materials`);
-            viewMaterialsBtn.click(); // Refresh the list
-        } else {
-            alert(`❌ Error: ${data.error}`);
-        }
-    } catch (error) {
-        console.error('❌ Clear error:', error);
-        alert('Failed to clear materials');
-    }
-});
