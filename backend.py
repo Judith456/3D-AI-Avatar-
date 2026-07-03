@@ -3,6 +3,7 @@ import os
 import re
 import json
 
+from fastapi import Form
 from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -38,6 +39,11 @@ nvidia_client = OpenAI(
 
 google_native_client = genai.Client(
     api_key=os.getenv("GEMINI_API_KEY")
+)
+
+groq_client = OpenAI(
+    api_key=os.getenv("GROQ_API_KEY", ""),
+    base_url="https://api.groq.com/openai/v1"
 )
 
 conversation_history = [
@@ -306,8 +312,19 @@ async def ask_avatar(request: AskRequest):
             text_response = response_en.choices[0].message.content
             print("✅ NVIDIA response generated")
         except Exception as fallback_error:
-            print(f"❌ NVIDIA fallback also failed: {fallback_error}")
-            text_response = "I'm sorry, both my primary and backup AI models are currently unavailable. Please try again in a few minutes!"
+            print(f"⚠️ NVIDIA fallback also failed: {fallback_error}")
+            print("🔄 Falling back to Groq Llama 3.3 70B")
+
+            try:
+                response_groq = groq_client.chat.completions.create(
+                    model="llama-3.3-70b-versatile",
+                    messages=conversation_history
+                )
+                text_response = response_groq.choices[0].message.content
+                print("✅ Groq response generated")
+            except Exception as groq_error:
+                print(f"❌ Groq fallback also failed: {groq_error}")
+                text_response = "I'm sorry, all my AI models are currently unavailable. Please try again in a few minutes!"
 
     text_response = clean_markdown(text_response)
     conversation_history.append({"role": "assistant", "content": text_response})
@@ -386,19 +403,38 @@ async def get_audio_ja():
     return FileResponse("static/avatar_reply_ja.mp3", media_type="audio/mpeg")
 
 @app.post("/transcribe")
-async def transcribe_audio(audio: UploadFile = File(...)):
-    print(f"📁 Received audio file: {audio.filename}")
+async def transcribe_audio(audio: UploadFile = File(...), language: str = Form(None)):
+    print(f"📁 Received audio file: {audio.filename} (language hint: {language})")
     file_path = f"static/{audio.filename}"
+    
     with open(file_path, "wb") as f:
         f.write(await audio.read())
 
-    with open(file_path, "rb") as f:
-        transcript = nvidia_client.audio.transcriptions.create(
-            model="whisper-1",
-            file=f
-        )
-    print(f"✅ Transcribed: {transcript.text}")
-    return {"text": transcript.text}
+    def build_kwargs(model):
+        kwargs = {"model": model}
+        if language:
+            kwargs["language"] = language
+        return kwargs
+
+    # Try NVIDIA first
+    try:
+        with open(file_path, "rb") as f:
+            transcript = nvidia_client.audio.transcriptions.create(file=f, **build_kwargs("whisper-1"))
+        print(f"✅ Transcribed via NVIDIA: {transcript.text}")
+        return {"text": transcript.text}
+    except Exception as e:
+        print(f"⚠️ NVIDIA transcription failed: {e}")
+        print("🔄 Falling back to Groq Whisper")
+
+    # Fallback: Groq
+    try:
+        with open(file_path, "rb") as f:
+            transcript = groq_client.audio.transcriptions.create(file=f, **build_kwargs("whisper-large-v3-turbo"))
+        print(f"✅ Transcribed via Groq: {transcript.text}")
+        return {"text": transcript.text}
+    except Exception as e:
+        print(f"❌ Groq transcription also failed: {e}")
+        return {"text": "", "error": "All transcription providers failed. Please try again."}
 
 class QuizRequest(BaseModel):
     persona: str = "Tutor"
@@ -492,17 +528,43 @@ Return ONLY a JSON array of questions.
             conversation_context += f"User: {msg.get('content', '')}\n"
         elif msg.get('role') == 'assistant':
             conversation_context += f"Assistant: {msg.get('content', '')}\n"
-    
-    full_prompt = f"{quiz_prompt}\n\nConversation History:\n{conversation_context}"
+
+    if not conversation_context.strip():
+        return {"questions": [], "error": "no_history"}
+
+    full_prompt = f"""{quiz_prompt}
+
+    IMPORTANT: Base every question STRICTLY on the specific facts, vocabulary, and topics
+    that appear in the conversation below. Do NOT invent generic questions unrelated to
+    this conversation. Quote or reference specific things the user asked about or was told.
+
+    Conversation History:
+    {conversation_context}"""
     
     try:
         response = google_native_client.models.generate_content(
             model="gemini-2.5-flash",
             contents=full_prompt
         )
-        
         response_text = response.text.strip()
-        
+        print("✅ Quiz generated via Gemini")
+
+    except Exception as e:
+        print(f"⚠️ Gemini quiz generation failed: {e}")
+        print("🔄 Falling back to Groq")
+
+        try:
+            response_groq = groq_client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[{"role": "user", "content": full_prompt}]
+            )
+            response_text = response_groq.choices[0].message.content.strip()
+            print("✅ Quiz generated via Groq")
+        except Exception as groq_error:
+            print(f"❌ Groq quiz fallback also failed: {groq_error}")
+            return {"questions": [], "error": "quiz_generation_failed"}
+
+    try:
         if '[' in response_text and ']' in response_text:
             start = response_text.find('[')
             end = response_text.rfind(']') + 1
@@ -516,5 +578,5 @@ Return ONLY a JSON array of questions.
             return {"questions": []}
             
     except Exception as e:
-        print(f"❌ Quiz generation failed: {e}")
+        print(f"❌ Quiz JSON parsing failed: {e}")
         return {"questions": []}

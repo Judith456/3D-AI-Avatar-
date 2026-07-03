@@ -399,6 +399,7 @@ async function playAudioSequentially(url) {
 
     return new Promise((resolve) => {
         const audio = new Audio(url + "?t=" + Date.now());
+        window.__currentAudio = audio;
 
         audio.onplay = () => {
             console.log("Started:", url);
@@ -408,11 +409,14 @@ async function playAudioSequentially(url) {
         audio.onended = () => {
             console.log("Finished:", url);
             isSpeaking = false;
+            window.__currentAudio = null;
             resolve();
         };
 
         audio.onerror = (e) => {
             console.error("Audio playback error:", url, e);
+            isSpeaking = false;
+            window.__currentAudio = null;
             resolve();
         };
 
@@ -425,9 +429,6 @@ async function playAudioSequentially(url) {
 // ==========================================
 const speakBtn = document.getElementById('speakBtn');
 const userInput = document.getElementById('userInput');
-const responseArea = document.getElementById('responseArea');
-const textEn = document.getElementById('textEn');
-const textJa = document.getElementById('textJa');
 const uploadBtn = document.getElementById('uploadBtn');
 const audioFileInput = document.getElementById('audioFile');
 const personaSelect = document.getElementById('personaSelect');
@@ -509,24 +510,26 @@ document.querySelectorAll('.persona-btn').forEach(btn => {
     });
 });
 
-// ==========================================
 // FIX: READ DROPDOWN VALUES DIRECTLY
-// ==========================================
+
+let allMessages = []; // Store all messages for display
+
+// Replace the speakBtn event listener with this:
 speakBtn.addEventListener('click', async () => {
     const text = userInput.value.trim();
     if (!text) return;
+
+    // Add user message to chat
+    addMessageToChat('user', text);
 
     initAudioContext();
     if (audioContext.state === 'suspended') audioContext.resume();
 
     speakBtn.innerText = "Thinking...";
     speakBtn.disabled = true;
-    responseArea.style.display = 'none'; 
 
     try {
       const selectedPersona = personaSelect.value;
-      
-      // FIX: Read current values directly from the dropdowns
       const selectedLanguage = document.getElementById('languageSelect').value;
       const selectedTutorMode = document.getElementById('tutorModeSelect').value;
       const selectedLearningLang = document.getElementById('learningLangSelect').value;
@@ -566,49 +569,38 @@ speakBtn.addEventListener('click', async () => {
         conversationHistory = conversationHistory.slice(-20);
       }
 
-      // Display logic based on response_language
-      const responseLang = data.response_language || "English";
-      
-      if (responseLang === "mixed") {
-          textEn.innerText = data.text_en;
-          textJa.innerText = "";
-      } else if (responseLang === "English") {
-          textEn.innerText = data.text_en;
-          textJa.innerText = "";
-      } else if (responseLang === "Japanese") {
-          textEn.innerText = "";
-          textJa.innerText = data.text_ja;
-      }
-      
-      responseArea.style.display = 'block';
-      // --- ADD THIS LINE TO AUTO-SCROLL ---
-      responseArea.scrollTop = responseArea.scrollHeight;
-      // -------------------------------------      
+      // Display the response in chat bubbles
+      const responseText = data.text_en || data.text_ja;
+      addMessageToChat('assistant', responseText);
 
       // Audio playback
-      if (responseLang === "mixed") {
-          speakBtn.innerText = "🔊 Speaking...";
-          try {
-              console.log("Playing mixed code-switched audio");
-              await playAudioSequentially(data.audio_url_ja);
-          } catch (e) {
-              console.error("Audio playback failed:", e);
-          }
-      } else {
-          speakBtn.innerText = "🔊 Speaking...";
-          try {
-              if (data.audio_url_en) {
-                  console.log("Playing English");
-                  await playAudioSequentially(data.audio_url_en);
-              }
-              if (data.audio_url_ja) {
-                  console.log("Playing Japanese");
-                  await playAudioSequentially(data.audio_url_ja);
-              }
-          } catch (e) {
-              console.error("Audio playback failed:", e);
-          }
-      }
+      if (!isAudioMuted) {
+        if (data.response_language === "mixed") {
+            speakBtn.innerText = "🔊 Speaking...";
+            try {
+                console.log("Playing mixed code-switched audio");
+                await playAudioSequentially(data.audio_url_ja);
+            } catch (e) {
+                console.error("Audio playback failed:", e);
+            }
+        } else {
+            speakBtn.innerText = "🔊 Speaking...";
+            try {
+                if (data.audio_url_en) {
+                    console.log("Playing English");
+                    await playAudioSequentially(data.audio_url_en);
+                }
+                if (data.audio_url_ja) {
+                    console.log("Playing Japanese");
+                    await playAudioSequentially(data.audio_url_ja);
+                }
+            } catch (e) {
+                console.error("Audio playback failed:", e);
+            }
+        }
+     } else {
+        console.log("🔇 Audio muted, skipping playback");
+     }
     
       speakBtn.innerText = "Ask & Speak";
       speakBtn.disabled = false;
@@ -616,10 +608,64 @@ speakBtn.addEventListener('click', async () => {
 
     } catch (error) {
       console.error("❌ Error:", error);
-      speakBtn.innerText = "Error!";
+      addMessageToChat('assistant', 'Sorry, I encountered an error. Please try again.');
+      speakBtn.innerText = "Ask & Speak";
       speakBtn.disabled = false;
     }
 });
+
+// Add this new function to render messages
+function addMessageToChat(role, content) {
+    const chatMessages = document.getElementById('chatMessages');
+    if (!chatMessages) return;
+
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message-bubble ${role}`;
+    
+    const label = role === 'user' ? 'You' : PERSONAS[currentPersona]?.badge || 'Assistant';
+    
+    messageDiv.innerHTML = `
+        <div class="message-label">${label}</div>
+        <div class="message-content">${escapeHtml(content)}</div>
+    `;
+    
+    chatMessages.appendChild(messageDiv);
+
+    requestAnimationFrame(() => {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    });
+
+    allMessages.push({ role, content });
+}
+
+// Helper function to escape HTML
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Add restart chat functionality
+function restartChat() {
+    conversationHistory = []; // Clear the array completely
+    allMessages = [];
+    
+    const chatMessages = document.getElementById('chatMessages');
+    if (chatMessages) {
+        chatMessages.innerHTML = '';
+    }
+    
+    // Clear input
+    userInput.value = '';
+    
+    console.log('Chat restarted');
+}
+
+// Add event listener for restart button (add this after other event listeners)
+const restartBtn = document.getElementById('restartChatBtn'); // Changed ID to match HTML
+if (restartBtn) {
+    restartBtn.addEventListener('click', restartChat);
+}
 
 audioFileInput.addEventListener('change', async (event) => {
     const file = event.target.files[0];
@@ -646,6 +692,107 @@ audioFileInput.addEventListener('change', async (event) => {
     }
 });
 
+// ==========================================
+// MICROPHONE RECORDING → TRANSCRIBE
+// ==========================================
+const micBtn = document.getElementById('micBtn');
+let mediaRecorder = null;
+let recordedChunks = [];
+let isRecording = false;
+
+micBtn.addEventListener('click', async () => {
+    if (!isRecording) {
+        await startRecording();
+    } else {
+        stopRecording();
+    }
+});
+
+async function startRecording() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+
+        // Prefer a widely-supported mime type; fall back if unavailable
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : '';
+
+        mediaRecorder = mimeType
+            ? new MediaRecorder(stream, { mimeType })
+            : new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) recordedChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+            // Release the mic
+            stream.getTracks().forEach(track => track.stop());
+
+            const audioBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+            await sendRecordingForTranscription(audioBlob);
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        micBtn.classList.add('recording');
+        micBtn.textContent = '⏹️';
+        micBtn.title = 'Stop recording';
+
+    } catch (error) {
+        console.error('❌ Microphone access denied or unavailable:', error);
+        alert('Could not access your microphone. Please check browser permissions and try again.');
+    }
+}
+
+function stopRecording() {
+    if (mediaRecorder && isRecording) {
+        mediaRecorder.stop();
+        isRecording = false;
+        micBtn.classList.remove('recording');
+        micBtn.textContent = '⏳';
+        micBtn.title = 'Transcribing...';
+    }
+}
+
+function isoLangCode(langName) {
+    return langName === 'Japanese' ? 'ja' : 'en';
+}
+
+async function sendRecordingForTranscription(audioBlob) {
+    const formData = new FormData();
+    formData.append('audio', audioBlob, 'recording.webm');
+
+    // Use the language actively being practiced as the hint
+    const tutorMode = document.getElementById('tutorModeSelect').value;
+    const hintLang = tutorMode === 'language'
+        ? document.getElementById('learningLangSelect').value
+        : document.getElementById('languageSelect').value;
+    formData.append('language', isoLangCode(hintLang));
+
+    try {
+        const response = await fetch('http://localhost:8000/transcribe', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await response.json();
+
+        if (data.text && data.text.trim()) {
+            userInput.value = data.text.trim();
+            // Auto-submit — mirrors clicking "Ask & Speak"
+            speakBtn.click();
+        } else {
+            console.warn('⚠️ No transcription text returned:', data);
+        }
+    } catch (error) {
+        console.error('❌ Transcription request failed:', error);
+        alert('Sorry, transcription failed. Please try again.');
+    } finally {
+        micBtn.textContent = '🎤';
+        micBtn.title = 'Record voice';
+    }
+}
 // ==========================================
 // 7. 2D IMAGE UPLOAD & MODE TOGGLE
 // ==========================================
@@ -686,3 +833,148 @@ mode2dBtn.addEventListener('click', () => {
 });
 
 console.log("🚀 Initializing with persona:", currentPersona);
+
+// ==========================================
+// 8. QUIZ FEATURE
+// ==========================================
+let quizQuestions = [];
+let quizIndex = 0;
+let quizScoreCount = 0;
+
+const quizBtn = document.getElementById('quizBtn');
+const quizModal = document.getElementById('quizModal');
+const quizClose = document.getElementById('quizClose');
+const quizQuestionEl = document.getElementById('quizQuestion');
+const quizOptionsEl = document.getElementById('quizOptions');
+const quizFeedbackEl = document.getElementById('quizFeedback');
+const quizNextBtn = document.getElementById('quizNext');
+const quizScoreEl = document.getElementById('quizScore');
+
+quizBtn.addEventListener('click', async () => {
+    if (conversationHistory.length < 2) {
+        alert("Chat with me a bit first, then I can quiz you on what we talked about!");
+        return;
+    }
+    quizBtn.disabled = true;
+    quizBtn.innerText = '⏳ Generating...';
+
+    try {
+        const response = await fetch('http://localhost:8000/quiz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                persona: currentPersona,
+                language: document.getElementById('languageSelect').value,
+                tutormode: document.getElementById('tutorModeSelect').value,
+                learninglang: document.getElementById('learningLangSelect').value,
+                conversation_history: conversationHistory
+            })
+        });
+
+        const data = await response.json();
+
+        if (!data.questions || data.questions.length === 0) {
+            alert("Couldn't generate a quiz right now. Try chatting a bit more first, then try again.");
+            return;
+        }
+
+        quizQuestions = data.questions;
+        quizIndex = 0;
+        quizScoreCount = 0;
+
+        renderQuizQuestion();
+        quizModal.classList.add('active');
+
+    } catch (error) {
+        console.error('❌ Quiz generation failed:', error);
+        alert('Failed to generate quiz. Please check your connection and try again.');
+    } finally {
+        quizBtn.disabled = false;
+        quizBtn.innerText = '📝 Quiz Me';
+    }
+});
+
+function renderQuizQuestion() {
+    const q = quizQuestions[quizIndex];
+    q.correct = Number(q.correct); // normalize type
+    quizQuestionEl.textContent = `Q${quizIndex + 1}: ${q.question}`;
+    quizFeedbackEl.textContent = '';
+    quizFeedbackEl.style.color = '';
+    quizNextBtn.classList.remove('show');
+    quizScoreEl.textContent = `Score: ${quizScoreCount}/${quizIndex}`;
+
+    quizOptionsEl.innerHTML = '';
+    q.options.forEach((optionText, i) => {
+        const optBtn = document.createElement('button');
+        optBtn.className = 'quiz-option';
+        optBtn.textContent = optionText;
+        optBtn.addEventListener('click', () => handleQuizAnswer(i, optBtn));
+        quizOptionsEl.appendChild(optBtn);
+    });
+}
+
+function handleQuizAnswer(selectedIndex, selectedBtn) {
+    const q = quizQuestions[quizIndex];
+    const correctIndex = q.correct;
+
+    // Lock all options after first answer
+    document.querySelectorAll('.quiz-option').forEach((btn, i) => {
+        btn.disabled = true;
+        if (i === correctIndex) {
+            btn.style.borderColor = '#4CAF50';
+            btn.style.background = 'rgba(76,175,80,0.2)';
+        } else if (i === selectedIndex) {
+            btn.style.borderColor = '#F44336';
+            btn.style.background = 'rgba(244,67,54,0.2)';
+        }
+    });
+
+    if (selectedIndex === correctIndex) {
+        quizScoreCount++;
+        quizFeedbackEl.textContent = `✅ Correct! ${q.explanation || ''}`;
+        quizFeedbackEl.style.color = '#8bd98f';
+    } else {
+        quizFeedbackEl.textContent = `❌ Not quite. ${q.explanation || ''}`;
+        quizFeedbackEl.style.color = '#ff9999';
+    }
+
+    quizScoreEl.textContent = `Score: ${quizScoreCount}/${quizIndex + 1}`;
+    quizNextBtn.classList.add('show');
+    quizNextBtn.textContent = (quizIndex < quizQuestions.length - 1) ? 'Next Question →' : 'Finish Quiz';
+}
+
+quizNextBtn.addEventListener('click', () => {
+    quizIndex++;
+    if (quizIndex < quizQuestions.length) {
+        renderQuizQuestion();
+    } else {
+        quizQuestionEl.textContent = `🎉 Quiz complete! Final score: ${quizScoreCount}/${quizQuestions.length}`;
+        quizOptionsEl.innerHTML = '';
+        quizFeedbackEl.textContent = '';
+        quizNextBtn.classList.remove('show');
+    }
+});
+
+quizClose.addEventListener('click', () => {
+    quizModal.classList.remove('active');
+});
+
+let isAudioMuted = false;
+let isTextHidden = false;
+
+const audioToggleBtn = document.getElementById('audioToggleBtn');
+const textToggleBtn = document.getElementById('textToggleBtn');
+
+audioToggleBtn.addEventListener('click', () => {
+    isAudioMuted = !isAudioMuted;
+    audioToggleBtn.classList.toggle('active', !isAudioMuted);
+    audioToggleBtn.classList.toggle('muted', isAudioMuted);
+    audioToggleBtn.textContent = isAudioMuted ? '🔇' : '🔊';
+});
+
+textToggleBtn.addEventListener('click', () => {
+    isTextHidden = !isTextHidden;
+    textToggleBtn.classList.toggle('active', !isTextHidden);
+    textToggleBtn.classList.toggle('muted', isTextHidden);
+    document.getElementById('chatMessages').style.display = isTextHidden ? 'none' : 'flex';
+});
