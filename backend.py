@@ -2,9 +2,9 @@ import asyncio
 import os
 import re
 import json
+import uuid
 
-from fastapi import Form
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 from codeswitch import segment_for_tts, merge_adjacent
 
 load_dotenv()
-print("API KEY:", os.getenv("NVIDIA_API_KEY"))
+
 
 app = FastAPI()
 
@@ -37,21 +37,14 @@ nvidia_client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1"
 )
 
-google_native_client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
-
 groq_client = OpenAI(
     api_key=os.getenv("GROQ_API_KEY", ""),
     base_url="https://api.groq.com/openai/v1"
 )
 
-conversation_history = [
-    {
-        "role": "system",
-        "content": "You are a helpful AI avatar."
-    }
-]
+google_native_client = genai.Client(
+    api_key=os.getenv("GEMINI_API_KEY")
+)
 
 class AskRequest(BaseModel):
     text: str
@@ -59,6 +52,8 @@ class AskRequest(BaseModel):
     language: str = "English"
     tutormode: str = "general"
     learninglang: str = "Japanese"
+    scenario: str = "none"
+    conversation_history: list = []
 
 VOICE_MAP = {
     "Japanese": "ja-JP-NanamiNeural",
@@ -73,6 +68,43 @@ CRITICAL FORMATTING RULE:
 DO NOT use any markdown formatting. Never use asterisks (*, **), underscores (_), or hash symbols (#) for bolding, italics, or headers. 
 Use plain text only. Use capitalization or spacing for emphasis if needed.
 """
+
+# ==========================================
+# SCENARIOS
+# ==========================================
+SCENARIOS = {
+    "introduction": {
+        "label": "👋 Introduce Yourself",
+        "system_prompt": """SCENARIO: You are meeting the user for the first time. Guide them through
+introducing themselves in {target_language} — their name, where they're from, and something about
+themselves. Ask simple, encouraging follow-up questions to keep the conversation flowing naturally.""",
+        "opening_line": {
+            "Japanese": "こんにちは！(Konnichiwa!) お名前は何ですか？ (What is your name?)",
+            "English": "Hello! Nice to meet you. What is your name?"
+        }
+    },
+    "restaurant": {
+        "label": "🍜 Order at a Restaurant",
+        "system_prompt": """SCENARIO: You are a friendly waiter at a restaurant. The user is a customer
+practicing {target_language}. Greet them, offer a couple of simple menu items, take their order, ask
+about drinks, and close the interaction naturally. Stay fully in character as the waiter throughout.""",
+        "opening_line": {
+            "Japanese": "いらっしゃいませ！(Irasshaimase!) 何名様ですか？ (How many people, today?)",
+            "English": "Welcome in! Table for how many today?"
+        }
+    }
+}
+
+def get_scenario_instruction(scenario_key: str, learning_lang: str) -> str:
+    if not scenario_key or scenario_key not in SCENARIOS:
+        return ""
+    base = SCENARIOS[scenario_key]["system_prompt"].format(target_language=learning_lang)
+    correction_rule = """
+CORRECTION RULE: If the user makes a grammar or vocabulary mistake, briefly and gently correct it
+using this exact format: (Correction: [correct form]) — then continue the roleplay naturally in character.
+Keep corrections to one short line. Do not break character to give long grammar lectures.
+"""
+    return base + correction_rule
 
 def get_language_instruction(language: str) -> str:
     if language == "Japanese":
@@ -148,12 +180,16 @@ def clean_markdown(text: str) -> str:
 
 def strip_pronunciation_guides(text: str, target_language: str) -> str:
     if target_language == "Japanese":
-        pattern = r'([\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3005-\u3007])\s*[\(（]([^)）]*[a-zA-Z][^)）]*)[\)）]'
-        return re.sub(pattern, r'\1', text)
+        # Match any parenthesis that contains ONLY Latin characters, spaces, and basic punctuation.
+        # \s* removes the leading space so we don't leave awkward gaps.
+        # [^)）\u3040-\u309F...] ensures we don't accidentally strip legitimate Japanese text inside parentheses.
+        pattern = r'\s*[\(（][^)）\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]*[a-zA-Z][^)）\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]*[\)）]'
+        return re.sub(pattern, '', text)
     
     elif target_language == "English":
-        pattern = r'([a-zA-Z]+)\s*[\(（]([^)）]*[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3005-\u3007][^)）]*)[\)）]'
-        return re.sub(pattern, r'\1', text)
+        # For English, just remove any parenthesis that contains at least one Japanese character.
+        pattern = r'\s*[\(（][^)）]*[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF][^)）]*[\)）]'
+        return re.sub(pattern, '', text)
     
     return text
 
@@ -237,6 +273,8 @@ async def ask_avatar(request: AskRequest):
     print(f"📚 Tutor Mode: {tutor_mode}")
     if tutor_mode == "language":
         print(f"🌍 Learning: {learning_lang}")
+    if request.scenario and request.scenario != "none":
+        print(f"🎬 Scenario: {request.scenario}")
 
     # Code-switching ONLY in Language Learning mode
     is_code_switching = (persona == "Tutor" and tutor_mode == "language")
@@ -245,11 +283,13 @@ async def ask_avatar(request: AskRequest):
     if persona == "Tutor":
         if tutor_mode == "language":
             mixing_rule = get_language_mixing_rule(learning_lang)
+            scenario_instruction = get_scenario_instruction(request.scenario, learning_lang)
             system_prompt = f"""
             You are a Friendly, Patient AI Language Tutor.
             Use simple words and encouraging explanations.
             {NO_MARKDOWN_RULE}
             {mixing_rule}
+            {scenario_instruction}
             """
         else:
             lang_instruction = get_language_instruction(response_language)
@@ -284,12 +324,26 @@ async def ask_avatar(request: AskRequest):
     else:
         system_prompt = "You are a helpful AI assistant."
 
-    conversation_history[0] = {"role": "system", "content": system_prompt}
-    conversation_history.append({"role": "user", "content": user_text})
+        # Use the history passed from the frontend
+    current_history = request.conversation_history.copy()
+    
+    # If it's the first message, initialize with the system prompt
+    if not current_history or current_history[0]["role"] != "system":
+        current_history.insert(0, {"role": "system", "content": system_prompt})
+    else:
+        # Update the system prompt in case the persona/mode changed
+        current_history[0] = {"role": "system", "content": system_prompt}
+        
+    # Add the new user message
+    current_history.append({"role": "user", "content": user_text})
 
+
+    # ==========================================
+    # THREE-WAY FALLBACK: Gemini -> NVIDIA -> Groq
+    # ==========================================
     try:
         prompt = ""
-        for msg in conversation_history:
+        for msg in current_history:  # <--- CHANGED to current_history
             role = msg["role"].upper()
             prompt += f"{role}: {msg['content']}\n"
 
@@ -307,7 +361,7 @@ async def ask_avatar(request: AskRequest):
         try:
             response_en = nvidia_client.chat.completions.create(
                 model="meta/llama-3.3-70b-instruct", 
-                messages=conversation_history
+                messages=current_history  # <--- CHANGED to current_history
             )
             text_response = response_en.choices[0].message.content
             print("✅ NVIDIA response generated")
@@ -318,7 +372,7 @@ async def ask_avatar(request: AskRequest):
             try:
                 response_groq = groq_client.chat.completions.create(
                     model="llama-3.3-70b-versatile",
-                    messages=conversation_history
+                    messages=current_history  # <--- CHANGED to current_history
                 )
                 text_response = response_groq.choices[0].message.content
                 print("✅ Groq response generated")
@@ -327,8 +381,16 @@ async def ask_avatar(request: AskRequest):
                 text_response = "I'm sorry, all my AI models are currently unavailable. Please try again in a few minutes!"
 
     text_response = clean_markdown(text_response)
-    conversation_history.append({"role": "assistant", "content": text_response})
+    current_history.append({"role": "assistant", "content": text_response})  # <--- CHANGED to current_history
 
+    # Keep history manageable to prevent hitting token limits on long chats
+    # Keeps the System Prompt (index 0) + the last 20 messages
+    if len(current_history) > 21:
+        current_history = [current_history[0]] + current_history[-20:]
+    
+    # Generate a unique ID for this specific response
+    response_id = str(uuid.uuid4())
+    
     audio_url_en = None
     audio_url_ja = None
 
@@ -336,21 +398,25 @@ async def ask_avatar(request: AskRequest):
         tts_text = strip_pronunciation_guides(text_response, learning_lang)
         print(f"🎤 Stripped text for TTS: {tts_text[:100]}...")
         
+        # Use the unique ID in the filename and URL
+        audio_file_ja = f"static/avatar_reply_{response_id}_ja.mp3"
+        audio_url_ja = f"http://localhost:8000/audio/{response_id}/ja"
+        
         for attempt in range(3):
             try:
                 await synthesize_code_switched(
                     tts_text, 
-                    output_path="static/avatar_reply_ja.mp3"
+                    output_path=audio_file_ja
                 )
-                if os.path.exists("static/avatar_reply_ja.mp3"):
+                if os.path.exists(audio_file_ja):
                     print(f"🔊 {learning_lang} (code-switched) audio generated!")
-                    audio_url_ja = "http://localhost:8000/audio_ja"
                     break
             except Exception as e:
                 print(f"⚠️ {learning_lang} TTS failed (Attempt {attempt + 1}): {e}")
                 
         if attempt == 2:
             print(f"❌ {learning_lang} TTS completely failed.")
+            audio_url_ja = None # Clear URL if it failed
             
         return {
             "text_en": text_response,
@@ -358,12 +424,16 @@ async def ask_avatar(request: AskRequest):
             "response_language": "mixed",
             "translation_available": True,
             "audio_url_en": None,
-            "audio_url_ja": audio_url_ja
+            "audio_url_ja": audio_url_ja,
+            "response_id": response_id # Send the ID to the frontend
         }
     else:
         target_voice = VOICE_MAP.get(response_language, ENGLISH_VOICE)
-        audio_file = "static/avatar_reply_en.mp3" if response_language == "English" else "static/avatar_reply_ja.mp3"
-        audio_url = "http://localhost:8000/audio_en" if response_language == "English" else "http://localhost:8000/audio_ja"
+        lang_code = "en" if response_language == "English" else "ja"
+        
+        # Use the unique ID in the filename and URL
+        audio_file = f"static/avatar_reply_{response_id}_{lang_code}.mp3"
+        audio_url = f"http://localhost:8000/audio/{response_id}/{lang_code}"
         
         for attempt in range(3):
             try:
@@ -387,26 +457,92 @@ async def ask_avatar(request: AskRequest):
         "response_language": response_language,
         "translation_available": True,
         "audio_url_en": audio_url_en,
-        "audio_url_ja": audio_url_ja
+        "audio_url_ja": audio_url_ja,
+        "response_id": response_id, # Send the ID to the frontend
+        "conversation_history": current_history
     }
 
-@app.get("/audio_en")
-async def get_audio_en():
-    if not os.path.exists("static/avatar_reply_en.mp3"):
-        return {"error": "English audio not available."}
-    return FileResponse("static/avatar_reply_en.mp3", media_type="audio/mpeg")
+# ==========================================
+# SCENARIO START
+# ==========================================
+class ScenarioStartRequest(BaseModel):
+    scenario: str
+    learninglang: str = "Japanese"
 
-@app.get("/audio_ja")
-async def get_audio_ja():
-    if not os.path.exists("static/avatar_reply_ja.mp3"):
-        return {"error": "Audio not available for this response."}
-    return FileResponse("static/avatar_reply_ja.mp3", media_type="audio/mpeg")
+@app.post("/scenario/start")
+async def start_scenario(request: ScenarioStartRequest):
+    if request.scenario not in SCENARIOS:
+        return {"error": "invalid_scenario"}
 
+    # Generate unique ID for the scenario opening
+    response_id = str(uuid.uuid4())
+
+    opening = SCENARIOS[request.scenario]["opening_line"].get(
+        request.learninglang, SCENARIOS[request.scenario]["opening_line"]["Japanese"]
+    )
+
+    # 1. Build the system prompt for the scenario
+    scenario_instruction = get_scenario_instruction(request.scenario, request.learninglang)
+    system_prompt = f"""
+    You are a Friendly, Patient AI Language Tutor.
+    {NO_MARKDOWN_RULE}
+    {get_language_mixing_rule(request.learninglang)}
+    {scenario_instruction}
+    """
+
+    # 2. Build the initial history for this scenario (Stateless!)
+    initial_history = [
+        {"role": "system", "content": system_prompt},
+        {"role": "assistant", "content": opening}
+    ]
+
+    # 3. Generate the TTS audio
+    tts_text = strip_pronunciation_guides(opening, request.learninglang)
+    audio_url_ja = None
+    
+    # Use the unique ID in the filename
+    audio_file_ja = f"static/avatar_reply_{response_id}_ja.mp3"
+    
+    try:
+        await synthesize_code_switched(tts_text, output_path=audio_file_ja)
+        if os.path.exists(audio_file_ja):
+            audio_url_ja = f"http://localhost:8000/audio/{response_id}/ja"
+    except Exception as e:
+        print(f"⚠️ Scenario opening TTS failed: {e}")
+
+    # 4. Return the response, including the initial history for the frontend
+    return {
+        "text_en": opening,
+        "text_ja": opening,
+        "response_language": "mixed",
+        "audio_url_en": None,
+        "audio_url_ja": audio_url_ja,
+        "response_id": response_id,
+        "conversation_history": initial_history
+    }
+
+
+# ADD THIS NEW DYNAMIC ENDPOINT:
+@app.get("/audio/{response_id}/{lang}")
+async def get_audio(response_id: str, lang: str):
+    # Security check to ensure 'lang' is only 'en' or 'ja'
+    if lang not in ["en", "ja"]:
+        return {"error": "Invalid language code."}
+    
+    file_path = f"static/avatar_reply_{response_id}_{lang}.mp3"
+    if not os.path.exists(file_path):
+        return {"error": "Audio not available."}
+    
+    return FileResponse(file_path, media_type="audio/mpeg")
+
+# ==========================================
+# TRANSCRIBE: NVIDIA -> Groq fallback
+# ==========================================
 @app.post("/transcribe")
 async def transcribe_audio(audio: UploadFile = File(...), language: str = Form(None)):
     print(f"📁 Received audio file: {audio.filename} (language hint: {language})")
     file_path = f"static/{audio.filename}"
-    
+
     with open(file_path, "wb") as f:
         f.write(await audio.read())
 
@@ -540,7 +676,8 @@ Return ONLY a JSON array of questions.
 
     Conversation History:
     {conversation_context}"""
-    
+
+    # Gemini -> Groq fallback for quiz generation
     try:
         response = google_native_client.models.generate_content(
             model="gemini-2.5-flash",
@@ -570,13 +707,13 @@ Return ONLY a JSON array of questions.
             end = response_text.rfind(']') + 1
             json_str = response_text[start:end]
             questions = json.loads(json_str)
-            
+
             print(f"✅ Generated {len(questions)} quiz questions")
             return {"questions": questions}
         else:
             print("⚠️ No JSON array found in response")
             return {"questions": []}
-            
+
     except Exception as e:
         print(f"❌ Quiz JSON parsing failed: {e}")
         return {"questions": []}

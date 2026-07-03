@@ -255,13 +255,6 @@ function animate() {
   renderer.render(scene, camera);
 }
 animate();
-/*
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-*/
 
 function resizeRendererToContainer() {
   const width = canvasContainerEl.clientWidth;
@@ -276,7 +269,6 @@ function resizeRendererToContainer() {
 const resizeObserver = new ResizeObserver(resizeRendererToContainer);
 resizeObserver.observe(canvasContainerEl);
 
-// Keep this too as a fallback for some edge cases
 window.addEventListener('resize', resizeRendererToContainer);
 
 // ==========================================
@@ -473,18 +465,21 @@ function applyPersona(key) {
     const tutorModeSelect = document.getElementById('tutorModeSelect');
     const learningLangSelect = document.getElementById('learningLangSelect');
     const quizBtn = document.getElementById('quizBtn');
+    const scenarioRow = document.getElementById('scenarioRow');
     
     if (key === 'Tutor') {
         if (tutorModeSelect) tutorModeSelect.style.display = 'block';
         if (quizBtn) quizBtn.classList.add('show');
-        // We don't force learningLangSelect visibility here anymore, 
-        // let the user control it via the dropdown or keep it simple.
-        // Actually, let's keep the logic from app.html for consistency if needed, 
-        // but app.html handles the UI state mostly.
+        if (tutorModeSelect && tutorModeSelect.value === 'language') {
+            if (learningLangSelect) learningLangSelect.style.display = 'block';
+            if (scenarioRow) scenarioRow.style.display = 'flex';
+        }
     } else {
         if (tutorModeSelect) tutorModeSelect.style.display = 'none';
         if (learningLangSelect) learningLangSelect.style.display = 'none';
         if (quizBtn) quizBtn.classList.remove('show');
+        if (scenarioRow) scenarioRow.style.display = 'none';
+        currentScenario = 'none';
     }
     
     updateCharacterVisuals(key);
@@ -510,9 +505,41 @@ document.querySelectorAll('.persona-btn').forEach(btn => {
     });
 });
 
-// FIX: READ DROPDOWN VALUES DIRECTLY
-
 let allMessages = []; // Store all messages for display
+
+// ==========================================
+// AUDIO / TEXT TOGGLES
+// ==========================================
+let isAudioMuted = false;
+let isTextHidden = false;
+
+const audioToggleBtn = document.getElementById('audioToggleBtn');
+const textToggleBtn = document.getElementById('textToggleBtn');
+
+audioToggleBtn.addEventListener('click', () => {
+    isAudioMuted = !isAudioMuted;
+    audioToggleBtn.classList.toggle('active', !isAudioMuted);
+    audioToggleBtn.classList.toggle('muted', isAudioMuted);
+    audioToggleBtn.textContent = isAudioMuted ? '🔇' : '🔊';
+    audioToggleBtn.title = isAudioMuted ? 'Audio muted — click to unmute' : 'Audio on — click to mute';
+
+    if (isAudioMuted && window.__currentAudio) {
+        window.__currentAudio.pause();
+        isSpeaking = false;
+    }
+});
+
+textToggleBtn.addEventListener('click', () => {
+    isTextHidden = !isTextHidden;
+    textToggleBtn.classList.toggle('active', !isTextHidden);
+    textToggleBtn.classList.toggle('muted', isTextHidden);
+    document.getElementById('chatMessages').style.display = isTextHidden ? 'none' : 'flex';
+});
+
+// ==========================================
+// SCENARIO STATE (used by speakBtn handler below)
+// ==========================================
+let currentScenario = 'none';
 
 // Replace the speakBtn event listener with this:
 speakBtn.addEventListener('click', async () => {
@@ -539,6 +566,7 @@ speakBtn.addEventListener('click', async () => {
       console.log("Language:", selectedLanguage);
       console.log("Tutor Mode:", selectedTutorMode);
       console.log("Learning:", selectedLearningLang);
+      console.log("Scenario:", currentScenario);
 
       const response = await fetch("http://localhost:8000/ask", {
         method: "POST",
@@ -548,7 +576,9 @@ speakBtn.addEventListener('click', async () => {
             persona: selectedPersona,
             language: selectedLanguage,
             tutormode: selectedTutorMode,
-            learninglang: selectedLearningLang
+            learninglang: selectedLearningLang,
+            scenario: currentScenario,
+            conversation_history: conversationHistory
         })
       });
 
@@ -559,19 +589,26 @@ speakBtn.addEventListener('click', async () => {
         throw new Error(data.error);
       }
 
-      conversationHistory.push({ role: 'user', content: text });
-      conversationHistory.push({ 
-        role: 'assistant', 
-        content: data.text_en || data.text_ja 
-      });
-
-      if (conversationHistory.length > 20) {
-        conversationHistory = conversationHistory.slice(-20);
+      // <--- REPLACE THE MANUAL PUSHING WITH THIS:
+      if (data.conversation_history) {
+          conversationHistory = data.conversation_history;
       }
 
       // Display the response in chat bubbles
       const responseText = data.text_en || data.text_ja;
-      addMessageToChat('assistant', responseText);
+      
+      // Determine which audio URL to attach for the Replay button
+      let replyAudioUrl = null;
+      if (data.response_language === "mixed") {
+          replyAudioUrl = data.audio_url_ja; // Code-switched audio
+      } else if (data.audio_url_en) {
+          replyAudioUrl = data.audio_url_en;
+      } else if (data.audio_url_ja) {
+          replyAudioUrl = data.audio_url_ja;
+      }
+
+      // Pass the audio URL to the chat bubble!
+      addMessageToChat('assistant', responseText, replyAudioUrl);
 
       // Audio playback
       if (!isAudioMuted) {
@@ -615,7 +652,7 @@ speakBtn.addEventListener('click', async () => {
 });
 
 // Add this new function to render messages
-function addMessageToChat(role, content) {
+function addMessageToChat(role, content, audioUrl = null) {
     const chatMessages = document.getElementById('chatMessages');
     if (!chatMessages) return;
 
@@ -629,13 +666,26 @@ function addMessageToChat(role, content) {
         <div class="message-content">${escapeHtml(content)}</div>
     `;
     
+    // Add Replay button if audio is available and it's an assistant message
+    if (audioUrl && role === 'assistant') {
+        const replayBtn = document.createElement('button');
+        replayBtn.className = 'replay-btn';
+        replayBtn.textContent = '🔊 Replay';
+        replayBtn.addEventListener('click', () => {
+            if (!isSpeaking) {
+                playAudioSequentially(audioUrl);
+            }
+        });
+        messageDiv.appendChild(replayBtn);
+    }
+    
     chatMessages.appendChild(messageDiv);
 
     requestAnimationFrame(() => {
         chatMessages.scrollTop = chatMessages.scrollHeight;
     });
 
-    allMessages.push({ role, content });
+    allMessages.push({ role, content, audioUrl });
 }
 
 // Helper function to escape HTML
@@ -649,6 +699,9 @@ function escapeHtml(text) {
 function restartChat() {
     conversationHistory = []; // Clear the array completely
     allMessages = [];
+    currentScenario = 'none';
+
+    document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('active'));
     
     const chatMessages = document.getElementById('chatMessages');
     if (chatMessages) {
@@ -693,7 +746,7 @@ audioFileInput.addEventListener('change', async (event) => {
 });
 
 // ==========================================
-// MICROPHONE RECORDING → TRANSCRIBE
+// MICROPHONE RECORDING → TRANSCRIBE → AUTO-SEND
 // ==========================================
 const micBtn = document.getElementById('micBtn');
 let mediaRecorder = null;
@@ -713,7 +766,6 @@ async function startRecording() {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         recordedChunks = [];
 
-        // Prefer a widely-supported mime type; fall back if unavailable
         const mimeType = MediaRecorder.isTypeSupported('audio/webm')
             ? 'audio/webm'
             : '';
@@ -727,9 +779,7 @@ async function startRecording() {
         };
 
         mediaRecorder.onstop = async () => {
-            // Release the mic
             stream.getTracks().forEach(track => track.stop());
-
             const audioBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
             await sendRecordingForTranscription(audioBlob);
         };
@@ -793,6 +843,7 @@ async function sendRecordingForTranscription(audioBlob) {
         micBtn.title = 'Record voice';
     }
 }
+
 // ==========================================
 // 7. 2D IMAGE UPLOAD & MODE TOGGLE
 // ==========================================
@@ -917,7 +968,6 @@ function handleQuizAnswer(selectedIndex, selectedBtn) {
     const q = quizQuestions[quizIndex];
     const correctIndex = q.correct;
 
-    // Lock all options after first answer
     document.querySelectorAll('.quiz-option').forEach((btn, i) => {
         btn.disabled = true;
         if (i === correctIndex) {
@@ -959,22 +1009,52 @@ quizClose.addEventListener('click', () => {
     quizModal.classList.remove('active');
 });
 
-let isAudioMuted = false;
-let isTextHidden = false;
+// ==========================================
+// 9. SCENARIO ROLEPLAY
+// ==========================================
+document.querySelectorAll('.scenario-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+        const scenario = btn.dataset.scenario;
+        currentScenario = scenario;
 
-const audioToggleBtn = document.getElementById('audioToggleBtn');
-const textToggleBtn = document.getElementById('textToggleBtn');
+        document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
 
-audioToggleBtn.addEventListener('click', () => {
-    isAudioMuted = !isAudioMuted;
-    audioToggleBtn.classList.toggle('active', !isAudioMuted);
-    audioToggleBtn.classList.toggle('muted', isAudioMuted);
-    audioToggleBtn.textContent = isAudioMuted ? '🔇' : '🔊';
-});
+        // Reset chat for a clean scenario start
+        conversationHistory = [];
+        allMessages = [];
+        document.getElementById('chatMessages').innerHTML = '';
 
-textToggleBtn.addEventListener('click', () => {
-    isTextHidden = !isTextHidden;
-    textToggleBtn.classList.toggle('active', !isTextHidden);
-    textToggleBtn.classList.toggle('muted', isTextHidden);
-    document.getElementById('chatMessages').style.display = isTextHidden ? 'none' : 'flex';
+        const learningLang = document.getElementById('learningLangSelect').value;
+
+        try {
+            const response = await fetch('http://localhost:8000/scenario/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ scenario, learninglang: learningLang })
+            });
+            const data = await response.json();
+
+            if (data.error) {
+                console.error('❌ Scenario start error:', data.error);
+                return;
+            }
+
+                        // Pass the audio URL to the chat bubble for the Replay button
+            addMessageToChat('assistant', data.text_en || data.text_ja, data.audio_url_ja);
+            
+            // <--- UPDATE HISTORY FROM BACKEND
+            if (data.conversation_history) {
+                conversationHistory = data.conversation_history;
+            }
+
+            if (!isAudioMuted && data.audio_url_ja) {
+                await playAudioSequentially(data.audio_url_ja);
+            }
+
+        } catch (error) {
+            console.error('❌ Scenario start failed:', error);
+            alert('Could not start scenario. Please try again.');
+        }
+    });
 });

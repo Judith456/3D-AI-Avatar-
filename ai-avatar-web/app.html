@@ -13,7 +13,7 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-      height: 100vh;      /* was min-height */ 
+      height: 100vh;
       background: var(--bg-default);
       background-size: cover; 
       background-position: center; 
@@ -29,12 +29,29 @@
       background: rgba(0,0,0,0.7); font-size: 20px; color: #fff;
     }
 
-    /* MAIN CONTENT - Takes full height minus controls */
+    .replay-btn {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 4px 12px;
+        font-size: 0.8em;
+        background: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: #fff;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: background 0.2s;
+    }
+
+    .replay-btn:hover {
+        background: rgba(255, 255, 255, 0.3);
+    }
+
+    /* MAIN CONTENT */
     .main-content {
       display: flex;
       flex: 1;
       overflow: hidden;
-      min-height: 0;       /* was: height: calc(100vh - 140px); */
+      min-height: 0;
     }
 
     .avatar-side {
@@ -102,7 +119,7 @@
       background: rgba(0,0,0,0.6);
       border-left: 1px solid rgba(255,255,255,0.1);
       overflow: hidden;
-      min-height: 0;        /* ADD THIS — critical for the scroll area to work */
+      min-height: 0;
     }
 
     /* TOPBAR */
@@ -204,17 +221,13 @@
       font-weight: 600;
     }
 
-    /* CONTROLS BAR - Fixed at bottom */
+    /* CONTROLS BAR */
     .controls-bar {
-     /* position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;  */
       background: rgba(0,0,0,0.95);
       border-top: 1px solid rgba(255,255,255,0.15);
       padding: 15px 30px;
       z-index: 1000;
-      flex-shrink: 0;        /* ADD — keeps it pinned at bottom of the column, full height respected */
+      flex-shrink: 0;
     }
 
     .control-row {
@@ -276,6 +289,17 @@
       transform: translateY(-2px);
     }
 
+    #micBtn.recording {
+      background: rgba(244,67,54,0.4);
+      border-color: rgba(244,67,54,0.8);
+      animation: micPulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244,67,54,0.5); }
+      50% { box-shadow: 0 0 0 8px rgba(244,67,54,0); }
+    }
+
     #speakBtn {
       padding: 12px 24px; 
       font-size: 14px; 
@@ -312,7 +336,11 @@
       color: #fff; 
     }
 
-    /* MODALS - Hidden by default */
+    .scenario-btn {
+      white-space: nowrap;
+    }
+
+    /* MODALS */
     #quizModal, #materialsModal {
       display: none;
       position: fixed;
@@ -444,17 +472,6 @@
     
     #quizBtn.show { display: block; }
 
-    #micBtn.recording {
-        background: rgba(244,67,54,0.4);
-        border-color: rgba(244,67,54,0.8);
-        animation: micPulse 1.2s ease-in-out infinite;
-    }
-
-    @keyframes micPulse {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(244,67,54,0.5); }
-        50% { box-shadow: 0 0 0 8px rgba(244,67,54,0); }
-    }
-
   </style>
 </head>
 <body>
@@ -494,7 +511,7 @@
     </div>
   </div>
 
-  <!-- CONTROLS BAR (Fixed at bottom) -->
+  <!-- CONTROLS BAR -->
   <div class="controls-bar">
     <div class="control-row">
       <select id="languageSelect">
@@ -513,6 +530,12 @@
       </select>
     </div>
 
+    <!-- SCENARIO ROLEPLAY ROW (shown only in Tutor + Language Learning mode) -->
+    <div class="control-row" id="scenarioRow" style="display: none;">
+      <button class="persona-btn scenario-btn" data-scenario="introduction">👋 Introduce Yourself</button>
+      <button class="persona-btn scenario-btn" data-scenario="restaurant">🍜 Order at a Restaurant</button>
+    </div>
+
     <div class="input-row">
       <div class="persona-bar">
         <button class="persona-btn active" data-persona="Tutor">🎓</button>
@@ -522,16 +545,11 @@
 
       <input type="text" id="userInput" placeholder="Type your question...">
 
-      <!-- Material Upload Buttons -->
-      <input type="file" id="materialFile" accept=".pdf,.docx,.doc,.txt" multiple>
-      <button class="btn-icon" id="materialUploadBtn" title="Upload course materials (PDF, DOCX, TXT)">📚</button>
-      <button class="btn-icon" id="viewMaterialsBtn" title="View uploaded materials">📋</button>
-
       <!-- Audio Upload -->
       <input type="file" id="audioFile" accept="audio/*">
       <button class="btn-icon" id="uploadBtn" title="Upload audio">📁</button>
 
-      <!-- ADD THIS: Microphone recording -->
+      <!-- Microphone Recording -->
       <button class="btn-icon" id="micBtn" title="Record voice">🎤</button>
 
       <!-- Image Upload -->
@@ -570,7 +588,6 @@
     let currentLanguage = params.get('language') || 'English';
     let currentTutorMode = params.get('tutormode') || 'general';
     let currentLearningLang = params.get('learninglang') || 'Japanese';
-    let conversationHistory = [];
 
     function applyPersona(key) {
       currentPersona = key;
@@ -584,21 +601,24 @@
       if (badge) badge.innerText = p.badge;
       document.getElementById('personaPill').textContent = p.label;
 
-      document.querySelectorAll('.persona-btn').forEach(btn =>
+      document.querySelectorAll('.persona-btn:not(.scenario-btn)').forEach(btn =>
         btn.classList.toggle('active', btn.dataset.persona === key)
       );
 
       const tutorModeSelect = document.getElementById('tutorModeSelect');
       const learningLangSelect = document.getElementById('learningLangSelect');
+      const scenarioRow = document.getElementById('scenarioRow');
       
       if (key === 'Tutor') {
         tutorModeSelect.style.display = 'block';
         if (currentTutorMode === 'language') {
           learningLangSelect.style.display = 'block';
+          scenarioRow.style.display = 'flex';
         }
       } else {
         tutorModeSelect.style.display = 'none';
         learningLangSelect.style.display = 'none';
+        scenarioRow.style.display = 'none';
       }
     }
 
@@ -610,11 +630,6 @@
       document.getElementById('modePill').textContent = is3d ? '🧊 3D Avatar' : '🖼️ 2D Photo';
     }
 
-    function scrollChatToBottom() {
-      const chat = document.getElementById('chatMessages');
-      chat.scrollTop = chat.scrollHeight;
-    }
-
     document.getElementById('languageSelect').addEventListener('change', (e) => {
       currentLanguage = e.target.value;
     });
@@ -623,13 +638,15 @@
       currentTutorMode = e.target.value;
       document.getElementById('learningLangSelect').style.display = 
         currentTutorMode === 'language' ? 'block' : 'none';
+      document.getElementById('scenarioRow').style.display =
+        currentTutorMode === 'language' ? 'flex' : 'none';
     });
 
     document.getElementById('learningLangSelect').addEventListener('change', (e) => {
       currentLearningLang = e.target.value;
     });
 
-    document.querySelectorAll('.persona-btn').forEach(btn => {
+    document.querySelectorAll('.persona-btn:not(.scenario-btn)').forEach(btn => {
       btn.addEventListener('click', () => applyPersona(btn.dataset.persona));
     });
 
@@ -640,15 +657,9 @@
     applyPersona(currentPersona);
     applyMode(currentMode);
 
-  // ==========================================
-  // RESTORE BUTTON FUNCTIONALITY
-  // ==========================================
-
-  // 1. File Input Triggers (Clicking the icon opens the hidden file picker)
-    document.getElementById('materialUploadBtn').addEventListener('click', () => {
-      document.getElementById('materialFile').click();
-    });
-
+    // ==========================================
+    // FILE INPUT TRIGGERS
+    // ==========================================
     document.getElementById('uploadBtn').addEventListener('click', () => {
       document.getElementById('audioFile').click();
     });
@@ -657,35 +668,12 @@
       document.getElementById('imageFile').click();
     });
 
-    // 2. Modal Toggles (View Materials & Quiz)
-    document.getElementById('viewMaterialsBtn').addEventListener('click', () => {
-      document.getElementById('materialsModal').classList.add('active');
-    });
-
-    document.getElementById('materialsClose').addEventListener('click', () => {
-      document.getElementById('materialsModal').classList.remove('active');
-    });
-
-    // Close modals if clicking outside the container
-    window.addEventListener('click', (e) => {
-      if (e.target.id === 'materialsModal') {
-        document.getElementById('materialsModal').classList.remove('active');
-      }
-      if (e.target.id === 'quizModal') {
-        document.getElementById('quizModal').classList.remove('active');
-      }
-    });
-
-    // 3. Toggle Buttons (Audio & Text)
-    
-
-    // 4. Image Upload Preview (Triggers 2D mode)
+    // Image Upload Preview (Triggers 2D mode)
     document.getElementById('imageFile').addEventListener('change', function () {
       if (!this.files[0]) return;
       const reader = new FileReader();
       reader.onload = (e) => {
         document.getElementById('uploaded-face').src = e.target.result;
-        // Switch to 2D mode automatically
         document.getElementById('canvas-container').style.display = 'none';
         document.getElementById('face-container').style.display = 'block';
         document.getElementById('modePill').textContent = '🖼️ 2D Photo';
@@ -697,7 +685,7 @@
 
   <script type="module" src="/main.js"></script>
 
-    <!-- Quiz Modal -->
+  <!-- Quiz Modal -->
   <div id="quizModal">
     <div class="quiz-container">
       <div class="quiz-header">
@@ -726,9 +714,6 @@
           No materials uploaded yet
         </p>
       </div>
-      <button class="quiz-next-btn show" id="clearAllMaterialsBtn" style="margin-top: 15px; background: linear-gradient(135deg, #F44336 0%, #D32F2F 100%);">
-        🗑️ Clear All Materials
-      </button>
     </div>
   </div>
 </body>
